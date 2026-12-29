@@ -6,11 +6,8 @@ import com.example.demo.mapper.UserMapper;
 import com.example.demo.model.ShippingAddress;
 import com.example.demo.model.User;
 import com.example.demo.repository.UserRepository;
+import com.example.demo.service.PasswordRules;
 import com.example.demo.service.UserService;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,9 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 
-import java.util.List;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -39,16 +36,25 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserResponseDTO createUser(UserDTO userDTO) {
-        if (userRepository.existsByEmail(userDTO.getEmail())) {
+        String email = userDTO.getEmail() == null ? "" : userDTO.getEmail().trim();
+        if (userDTO.getName() == null || userDTO.getName().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter your name.");
+        }
+        if (!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter an email address like name@example.com.");
+        }
+        PasswordRules.check(userDTO.getPassword());
+        if (userRepository.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists. Log in instead.");
         }
 
-        // Removed password encoding to save plain password
-        // userDTO.setPassword(passwordEncoder.encode(userDTO.getPassword()));
         User user = userMapper.toEntity(userDTO);
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(userDTO.getPassword()));
         return userMapper.toDTO(userRepository.save(user));
     }
 
+    // Never touches the email or password, even if they are sent. Passwords only change through a reset.
     @Override
     @Transactional
     public UserResponseDTO updateUser(Long id, UserDTO userDTO) {
@@ -56,11 +62,6 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This account no longer exists."));
 
         if (userDTO.getName() != null) user.setName(userDTO.getName());
-        if (userDTO.getEmail() != null) user.setEmail(userDTO.getEmail());
-        if (userDTO.getPassword() != null) {
-            // Removed encoding - set raw password
-            user.setPassword(userDTO.getPassword());
-        }
         if (userDTO.getImage() != null) user.setImage(userDTO.getImage());
         if (userDTO.getShippingAddress() != null) user.setShippingAddress(userDTO.getShippingAddress());
 
@@ -107,27 +108,37 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public List<UserResponseDTO> getAllUsers() {
-        return userRepository.findAll().stream()
-                .map(userMapper::toDTO)
-                .collect(Collectors.toList());
-    }
-
-    @Override
     public Optional<UserResponseDTO> findByEmail(String email) {
         return userRepository.findByEmail(email).map(userMapper::toDTO);
     }
 
     @Override
+    @Transactional
     public UserResponseDTO login(String email, String password) {
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findByEmail(email == null ? "" : email.trim())
+                .filter(found -> passwordMatches(password, found.getPassword()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The email or password is not correct."));
 
-        // Plain text password comparison
-        if (!user.getPassword().equals(password)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "The email or password is not correct.");
+        // Accounts made before passwords were hashed are upgraded the first time they log in
+        if (!isHashed(user.getPassword()) && password.getBytes(StandardCharsets.UTF_8).length <= PasswordRules.MAX_BYTES) {
+            user.setPassword(passwordEncoder.encode(password));
+            userRepository.save(user);
         }
-
         return userMapper.toDTO(user);
+    }
+
+    private boolean passwordMatches(String typed, String stored) {
+        // A blank stored password never works. Those accounts need a password reset.
+        if (typed == null || typed.isBlank() || stored == null || stored.isBlank()) {
+            return false;
+        }
+        if (isHashed(stored)) {
+            return passwordEncoder.matches(typed, stored);
+        }
+        return MessageDigest.isEqual(typed.getBytes(StandardCharsets.UTF_8), stored.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static boolean isHashed(String stored) {
+        return stored.matches("\\$2[aby]\\$\\d{2}\\$.{53}");
     }
 }

@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import Home from './components/Home';
 import Products from './components/Products';
 import './App.css';
@@ -44,6 +44,15 @@ function AppContent() {
   };
 
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+
+  // The link in the reset email opens /reset-password#token=...
+  useEffect(() => {
+    if (location.pathname !== '/reset-password') return;
+    const token = new URLSearchParams(location.hash.slice(1)).get('token');
+    setAccount(token ? { form: 'reset', token } : { form: 'forgot' });
+    navigate('/products', { replace: true }); // also takes the token out of the address bar
+  }, [location, navigate]);
 
   // Restore the login after a refresh
   useEffect(() => {
@@ -93,6 +102,7 @@ function AppContent() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/products" element={<Products />} />
+        <Route path="/reset-password" element={null} />
         <Route path="/product/:id" element={<ProductDetailPage onLogin={() => openAccount('login')} />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/orders" element={<OrderHistoryPage />} />
