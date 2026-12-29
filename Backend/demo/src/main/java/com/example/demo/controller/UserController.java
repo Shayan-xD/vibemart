@@ -66,29 +66,16 @@ public class UserController {
         return ResponseEntity.ok(updatedUser);
     }
 
-//    @PatchMapping("/{id}/name-address")
-//    public ResponseEntity<UserResponseDTO> updateNameAndAddress(@PathVariable Long id,
-//                                                                @RequestParam(required = false) String name,
-//                                                                @RequestBody(required = false) ShippingAddress shippingAddress) {
-//        UserResponseDTO updatedUser = userService.updateNameAndAddress(id, name, shippingAddress);
-//        return ResponseEntity.ok(updatedUser);
-//    }
-
     @PatchMapping("/{id}/name-address")
     public ResponseEntity<UserResponseDTO> updateNameAndAddress(
             @PathVariable Long id,
             @RequestBody UpdateUserRequest updateRequest) { // Use the new DTO
-
-        System.out.println("🎯 PATCH /api/users/" + id + "/name-address called");
-        System.out.println("📥 Request Body: " + updateRequest);
 
         UserResponseDTO updatedUser = userService.updateNameAndAddress(
                 id,
                 updateRequest.getName(),
                 updateRequest.getShippingAddress()
         );
-
-        System.out.println("✅ User updated successfully: " + updatedUser.getName());
         return ResponseEntity.ok(updatedUser);
     }
 
