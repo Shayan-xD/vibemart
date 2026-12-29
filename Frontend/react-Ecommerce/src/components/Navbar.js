@@ -1,18 +1,15 @@
-//Best Nvabar version - (8-21-2004)
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import '../style/navbar2.css';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { FaShoppingCart, FaBell, FaUser, FaEdit, FaMapMarkerAlt, FaSignOutAlt, FaChevronDown, FaTimes } from 'react-icons/fa';
-import { Button, Typography, Dropdown, List, Empty } from 'antd';
-import { UserOutlined, ShoppingOutlined } from '@ant-design/icons';
-import { useSelector, useDispatch } from 'react-redux';
-import { LogOut } from '../features/userSlice';
-import { clearUserNotifications, fetchUserNotifications, markAsRead, markAllAsRead, removeNotification } from '../features/notificationSlice';
-import { motion } from 'framer-motion';
+import { useSelector } from 'react-redux';
+import { Button } from 'antd';
+import { FaBell, FaShoppingCart } from 'react-icons/fa';
 import { productsUrl } from '../app/catalog';
+import CountBadge from './CountBadge';
 import NavSearch from './NavSearch';
-
-const { Text } = Typography;
+import NotificationMenu from './NotificationMenu';
+import ProfileMenu from './ProfileMenu';
+import '../style/navbar2.css';
+import '../style/store.css';
 
 const MENU = [
   {
@@ -26,78 +23,12 @@ const MENU = [
   },
 ];
 
-// Animation variants
-const bounceAnimation = {
-  initial: { scale: 1 },
-  animate: { 
-    scale: [1, 1.3, 1],
-    rotate: [0, -10, 10, -10, 0],
-    transition: { 
-      duration: 0.6,
-      ease: "easeInOut"
-    }
-  }
-};
-
-const pulseAnimation = {
-  initial: { scale: 1 },
-  animate: {
-    scale: [1, 1.1, 1],
-    transition: {
-      duration: 2,
-      repeat: Infinity,
-      ease: "easeInOut"
-    }
-  }
-};
-
-const notificationItemVariants = {
-  hidden: { opacity: 0, x: 50, scale: 0.9 },
-  visible: { 
-    opacity: 1, 
-    x: 0, 
-    scale: 1,
-    transition: { duration: 0.3, ease: "easeOut" }
-  },
-  exit: { 
-    opacity: 0, 
-    x: -50, 
-    scale: 0.9,
-    transition: { duration: 0.2, ease: "easeIn" }
-  }
-};
-
-const dropdownVariants = {
-  hidden: { 
-    opacity: 0, 
-    y: -10, 
-    scale: 0.95,
-    transition: { duration: 0.15, ease: "easeOut" }
-  },
-  visible: { 
-    opacity: 1, 
-    y: 0, 
-    scale: 1,
-    transition: { duration: 0.2, ease: "easeOut" }
-  },
-  exit: { 
-    opacity: 0, 
-    y: -10, 
-    scale: 0.95,
-    transition: { duration: 0.15, ease: "easeIn" }
-  }
-};
-
 function Navbar({ openAccount, isLogin, showToast }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
-  const [cartAnimation, setCartAnimation] = useState(false);
-  const [notificationAnimation, setNotificationAnimation] = useState(false);
-  const [showAllNotifications, setShowAllNotifications] = useState(false);
-  const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState(null); // 'notifications', 'profile' or null
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isHome = pathname === '/';
   const headerRef = useRef(null);
 
   // Pages below the fixed navbar use this height as their top spacing
@@ -109,393 +40,28 @@ function Navbar({ openAccount, isLogin, showToast }) {
     observer.observe(header);
     return () => observer.disconnect();
   }, []);
-  const dispatch = useDispatch();
 
-  // Redux selectors
-  const logInEmail = useSelector(state => state.users?.logInEmail);
-  const logInName = useSelector(state => state.users?.logInName);
-  const cartItemList = useSelector(state => state.cart?.cartItemList || []);
-  const allNotifications = useSelector(state => state.notifications.notifications);
-  const notifications = useMemo(
-    () => allNotifications.filter(n => n.userEmail === logInEmail),
-    [allNotifications, logInEmail]
+  useEffect(() => setOpenMenu(null), [pathname, isLogin]);
+
+  // Keeps the category menu in the page until it has faded out
+  useEffect(() => {
+    if (isMenuOpen) {
+      setShowDropdown(true);
+      return undefined;
+    }
+    const timer = setTimeout(() => setShowDropdown(false), 300);
+    return () => clearTimeout(timer);
+  }, [isMenuOpen]);
+
+  // While a product photo flies to the cart, the number waits for it to land
+  const latestCartCount = useSelector((state) =>
+    (state.cart.cartItemList.find((cart) => cart.userEmail === state.users.logInEmail)?.cart || []).reduce((total, item) => total + item.quantity, 0)
   );
-  const unreadNotificationCount = notifications.filter(n => !n.read).length;
-
-
-  // Get current user's cart
-  const currentCart = cartItemList.find(cart => cart.userEmail === logInEmail);
-  const cartItems = currentCart ? currentCart.cart : [];
-  const latestCartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
-  const cartCountHeld = useSelector(state => state.cart.countHeld);
+  const cartCountHeld = useSelector((state) => state.cart.countHeld);
   const [cartCount, setCartCount] = useState(latestCartCount);
   useEffect(() => {
     if (!cartCountHeld) setCartCount(latestCartCount);
   }, [cartCountHeld, latestCartCount]);
-
-  const [emailToShow, setEmailToShow] = useState(null);
-  const [prevCartCount, setPrevCartCount] = useState(0);
-  const [prevNotificationCount, setPrevNotificationCount] = useState(0);
-
-  useEffect(() => {
-    if (isLogin && logInName) {
-      setEmailToShow(logInName);
-    } else {
-      setEmailToShow(null);
-    }
-  }, [isLogin, logInName]);
-
-  useEffect(() => {
-    let timeoutId;
-    if (isMenuOpen) {
-      setShowDropdown(true);
-    } else {
-      timeoutId = setTimeout(() => setShowDropdown(false), 300);
-    }
-    return () => clearTimeout(timeoutId);
-  }, [isMenuOpen]);
-
-  // Cart count animation trigger
-  useEffect(() => {
-    if (cartCount > prevCartCount && prevCartCount > 0) {
-      setCartAnimation(true);
-      setTimeout(() => setCartAnimation(false), 600);
-    }
-    setPrevCartCount(cartCount);
-  }, [cartCount, prevCartCount]);
-
-  // Notification animation trigger
-  useEffect(() => {
-    if (unreadNotificationCount > prevNotificationCount && prevNotificationCount >= 0) {
-      setNotificationAnimation(true);
-      setTimeout(() => setNotificationAnimation(false), 600);
-    }
-    setPrevNotificationCount(unreadNotificationCount);
-  }, [unreadNotificationCount, prevNotificationCount]);
-
-const handleLogOut = () => {
-
-  const confirmVal = window.confirm("Are you sure you want to logOut?")
-
-  if(confirmVal){
-    dispatch(LogOut());
-    setIsProfileDropdownOpen(false);
-    showToast("Logged out successfully!","info");
-    navigate('/');
-    return;
-  }
-  return;
-  
-};
-
-  // Handle cart icon click
-  const handleCartClick = () => {
-    if (isLogin) {
-      navigate('/cart');
-    } else {
-      if (showToast) {
-        showToast("Please log in to view your cart", 'warning');
-      }
-    }
-  };
-
-  const showError = (message) => showToast(message, 'error');
-
-  // Opening the bell loads the latest from the server
-  const handleBellOpenChange = (open) => {
-    if (open) {
-      dispatch(fetchUserNotifications(logInEmail)).unwrap().catch(showError);
-    } else {
-      setShowAllNotifications(false);
-    }
-  };
-
-  // Handle notification click
-  const handleNotificationClick = (notification) => {
-    if (!notification.read) {
-      dispatch(markAsRead(notification.id)).unwrap().catch(showError);
-    }
-    
-    switch (notification.type) {
-      case 'order':
-        navigate('/orders');
-        break;
-      case 'cart':
-        navigate('/cart');
-        break;
-      default:
-        break;
-    }
-  };
-
-  // Handle mark all as read
-  const handleMarkAllAsRead = () => {
-    dispatch(markAllAsRead(logInEmail)).unwrap().catch(showError);
-  };
-
-  const handleRemoveNotification = (event, id) => {
-    event.stopPropagation();
-    dispatch(removeNotification(id)).unwrap().catch(showError);
-  };
-
-  const handleClearNotifications = () => {
-    dispatch(clearUserNotifications(logInEmail)).unwrap().catch(showError);
-  };
-
-  const openProfileForm = (form) => {
-    setIsProfileDropdownOpen(false);
-    openAccount(form);
-  };
-
-  // Format time ago
-  const formatTimeAgo = (dateString) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffInMinutes = Math.floor((now - date) / (1000 * 60));
-    
-    if (diffInMinutes < 1) return 'Just now';
-    if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
-    if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
-    return `${Math.floor(diffInMinutes / 1440)}d ago`;
-  };
-
-  // User Profile Dropdown Content
-  const userProfileDropdown = (
-    <motion.div
-      variants={dropdownVariants}
-      initial="hidden"
-      animate="visible"
-      exit="exit"
-      className="bg-white rounded-xl shadow-2xl border border-gray-100 overflow-hidden min-w-72"
-      style={{ 
-        background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
-        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)'
-      }}
-    >
-      {/* Header */}
-      <div className="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-purple-50 to-blue-50">
-        <div className="flex items-center space-x-3">
-          <div className="w-12 h-12 rounded-full bg-gradient-to-r from-purple-600 to-blue-600 flex items-center justify-center">
-            <FaUser className="text-white text-lg" />
-          </div>
-          <div className="flex-1">
-            <h3 className="font-semibold text-gray-800 text-lg">{logInName || 'User'}</h3>
-            <p className="text-gray-600 text-sm">{logInEmail}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Menu Items */}
-      <div className="py-2">
-        <motion.div
-          whileHover={{ 
-            backgroundColor: '#f8fafc', 
-            x: 6,
-            scale: 1.02
-          }}
-          transition={{ 
-            duration: 0.3, 
-            ease: [0.4, 0, 0.2, 1]
-          }}
-          className="px-6 py-3 cursor-pointer flex items-center space-x-3 group rounded-lg mx-2"
-          onClick={() => openProfileForm('name')}
-        >
-          <motion.div 
-            className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center transition-all duration-300"
-            whileHover={{ 
-              backgroundColor: '#dbeafe',
-              rotate: 5,
-              scale: 1.1
-            }}
-          >
-            <FaEdit className="text-blue-600 text-sm transition-colors duration-300 group-hover:text-blue-700" />
-          </motion.div>
-          <div className="flex-1">
-            <motion.p 
-              className="font-medium text-gray-800 transition-colors duration-300 group-hover:text-gray-900"
-              whileHover={{ x: 2 }}
-            >
-              Edit Name
-            </motion.p>
-            <p className="text-xs text-gray-500 transition-colors duration-300 group-hover:text-gray-600">Update your display name</p>
-          </div>
-          <motion.div
-            initial={{ opacity: 0, x: -10 }}
-            whileHover={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <FaChevronDown className="text-gray-400 text-xs rotate-[-90deg]" />
-          </motion.div>
-        </motion.div>
-
-        <motion.div
-          whileHover={{ 
-            backgroundColor: '#f8fafc', 
-            x: 6,
-            scale: 1.02
-          }}
-          transition={{ 
-            duration: 0.3, 
-            ease: [0.4, 0, 0.2, 1]
-          }}
-          className="px-6 py-3 cursor-pointer flex items-center space-x-3 group rounded-lg mx-2"
-          onClick={() => openProfileForm('address')}
-        >
-          <motion.div 
-            className="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center transition-all duration-300"
-            whileHover={{ 
-              backgroundColor: '#dcfce7',
-              rotate: -5,
-              scale: 1.1
-            }}
-          >
-            <FaMapMarkerAlt className="text-green-600 text-sm transition-colors duration-300 group-hover:text-green-700" />
-          </motion.div>
-          <div className="flex-1">
-            <motion.p 
-              className="font-medium text-gray-800 transition-colors duration-300 group-hover:text-gray-900"
-              whileHover={{ x: 2 }}
-            >
-              Shipping Address
-            </motion.p>
-            <p className="text-xs text-gray-500 transition-colors duration-300 group-hover:text-gray-600">Manage delivery address</p>
-          </div>
-          <motion.div
-            initial={{ opacity: 0, x: -10 }}
-            whileHover={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <FaChevronDown className="text-gray-400 text-xs rotate-[-90deg]" />
-          </motion.div>
-        </motion.div>
-
-        {/* Divider */}
-        <div className="my-2 border-t border-gray-100"></div>
-
-        <motion.div
-          whileHover={{ backgroundColor: '#fef2f2', x: 4 }}
-          transition={{ duration: 0.2 }}
-          className="px-6 py-3 cursor-pointer flex items-center space-x-3 group"
-          onClick={handleLogOut}
-        >
-          <div className="w-8 h-8 rounded-lg bg-red-100 flex items-center justify-center group-hover:bg-red-200 transition-colors">
-            <FaSignOutAlt className="text-red-600 text-sm" />
-          </div>
-          <div className="flex-1">
-            <p className="font-medium text-red-600">Sign Out</p>
-            <p className="text-xs text-gray-500">Logout from your account</p>
-          </div>
-        </motion.div>
-      </div>
-    </motion.div>
-  );
-
-  // Notification dropdown content
-  const notificationDropdownContent = (
-    <div className="notification-dropdown-container" style={{ backgroundColor: '#f5f5f5', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
-      <div className="p-4 border-b border-gray-200 flex flex-wrap justify-between items-center gap-x-3 bg-[#f5f5f5]">
-        <Text strong className="text-lg whitespace-nowrap">Notifications</Text>
-        <div className="whitespace-nowrap">
-          {unreadNotificationCount > 0 && (
-            <Button 
-              type="text" 
-              size="small" 
-              onClick={handleMarkAllAsRead}
-              className="text-[#4B0082] hover:text-[#3B0062]"
-            >
-              Mark all as read
-            </Button>
-          )}
-          {notifications.length > 0 && (
-            <Button type="text" size="small" onClick={handleClearNotifications}>
-              Clear all
-            </Button>
-          )}
-        </div>
-      </div>
-      
-      <div className="overflow-y-auto max-h-80 bg-[#f5f5f5]">
-        {notifications.length === 0 ? (
-          <div className="p-8">
-            <Empty 
-              description="No notifications yet"
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-            />
-          </div>
-        ) : (
-          <List
-            dataSource={showAllNotifications ? notifications : notifications.slice(0, 10)}
-            renderItem={(notification) => (
-              <motion.div
-                variants={notificationItemVariants}
-                initial="hidden"
-                animate="visible"
-                exit="exit"
-                key={notification.id}
-              >
-                <List.Item
-                  className={`cursor-pointer hover:bg-gray-100 transition-colors duration-200 ${
-                    !notification.read ? 'bg-blue-50 border-l-4 border-l-[#4B0082]' : ''
-                  }`}
-                  onClick={() => handleNotificationClick(notification)}
-                >
-                  <div className="flex items-start gap-3 w-full p-2">
-                    <div className="flex-shrink-0">
-                      {notification.type === 'order' ? (
-                        <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                          <ShoppingOutlined className="text-green-600" />
-                        </div>
-                      ) : notification.type === 'cart' ? (
-                        <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                          <FaShoppingCart className="text-blue-600 text-sm" />
-                        </div>
-                      ) : (
-                        <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center">
-                          <FaBell className="text-gray-600 text-sm" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <Text strong className="text-sm text-gray-900 truncate">
-                          {notification.title}
-                        </Text>
-                        <Text className="text-xs text-gray-500 ml-2">
-                          {formatTimeAgo(notification.createdAt)}
-                        </Text>
-                      </div>
-                      <Text className="text-sm text-gray-600 mt-1 line-clamp-2">
-                        {notification.message}
-                      </Text>
-                      {!notification.read && (
-                        <div className="w-2 h-2 bg-[#4B0082] rounded-full mt-1"></div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={`Delete notification: ${notification.title}`}
-                      onClick={(event) => handleRemoveNotification(event, notification.id)}
-                      className="flex-shrink-0 p-2 text-gray-400 hover:text-red-600"
-                    >
-                      <FaTimes />
-                    </button>
-                  </div>
-                </List.Item>
-              </motion.div>
-            )}
-          />
-        )}
-      </div>
-      
-      {notifications.length > 10 && !showAllNotifications && (
-        <div className="p-4 border-t border-gray-200 text-center bg-[#f5f5f5]">
-          <Button type="text" onClick={() => setShowAllNotifications(true)} className="text-[#4B0082] hover:text-[#3B0062]">
-            View all notifications
-          </Button>
-        </div>
-      )}
-    </div>
-  );
 
   return (
     <div className='header' ref={headerRef}>
@@ -547,184 +113,28 @@ const handleLogOut = () => {
           {pathname === '/products' && <NavSearch />}
 
           <div className='icons'>
-            <div style={{ display: "flex", gap: "40px", alignItems: "center" }}>
-              {/* Enhanced Cart Icon with Animation and Count */}
-              <div style={{ position: 'relative' }}>
-                <motion.div
-                  variants={isHome && cartAnimation ? bounceAnimation : {}}
-                  initial="initial"
-                  animate={cartAnimation ? "animate" : "initial"}
-                >
-                  <div style={{ position: 'relative', display: 'inline-block' }}>
-                    <FaShoppingCart
-                      data-cart-icon
-                      className="icon"
-                      fontSize={25}
-                      onClick={handleCartClick}
-                      style={{ cursor: 'pointer', color: cartCount > 0 ? '#4B0082' : 'inherit' }}
-                    />
-                    {cartCount > 0 && (
-                      <span 
-                        style={{
-                          position: 'absolute',
-                          top: '-10px',
-                          right: '-12px',
-                          backgroundColor: '#ff4757',
-                          color: 'white',
-                          borderRadius: '50%',
-                          width: '20px',
-                          height: '20px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '12px',
-                          fontWeight: 'bold'
-                        }}
-                      >
-                        {cartCount}
-                      </span>
-                    )}
-                  </div>
-                </motion.div>
-                
-                {isHome && cartCount > 0 && (
-                  <motion.div
-                    className="absolute -top-1 -right-1 w-3 h-3 bg-[#ffffff] rounded-full opacity-75"
-                    variants={pulseAnimation}
-                    initial="initial"
-                    animate="animate"
-                    style={{ pointerEvents: 'none', zIndex: "-100" }}
-                  />
-                )}
-              </div>
+            <Link to="/cart" aria-label={cartCount ? `Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : 'Cart'} className="nav-icon">
+              <FaShoppingCart data-cart-icon aria-hidden="true" />
+              <CountBadge count={cartCount} />
+            </Link>
 
-              {/* Enhanced Notification Bell with Animation */}
-              <div style={{ position: 'relative' }}>
-                {isLogin ? (
-                  <Dropdown
-                    popupRender={() => notificationDropdownContent}
-                    onOpenChange={handleBellOpenChange}
-                    trigger={['click']}
-                    placement="bottomRight"
-                    overlayClassName="notification-dropdown"
-                    overlayStyle={{ zIndex: 9999 }}
-                  >
-                    <motion.div
-                      variants={isHome && notificationAnimation ? bounceAnimation : {}}
-                      initial="initial"
-                      animate={notificationAnimation ? "animate" : "initial"}
-                    >
-                      <div style={{ position: 'relative', display: 'inline-block' }}>
-                        <FaBell 
-                          className="icon" 
-                          fontSize={25} 
-                          style={{ 
-                            cursor: 'pointer',
-                            color: unreadNotificationCount > 0 ? '#4B0082' : 'inherit'
-                          }}
-                        />
-                        {unreadNotificationCount > 0 && (
-                          <span 
-                            style={{
-                              position: 'absolute',
-                              top: '-10px',
-                              right: '-10px',
-                              backgroundColor: '#ff4757',
-                              color: 'white',
-                              borderRadius: '50%',
-                              width: '20px',
-                              height: '20px',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '12px',
-                              fontWeight: 'bold'
-                            }}
-                          >
-                            {unreadNotificationCount}
-                          </span>
-                        )}
-                      </div>
-                    </motion.div>
-                  </Dropdown>
-                ) : (
-                  <motion.div
-                    whileHover={isHome ? { scale: 1.1 } : undefined}
-                    whileTap={isHome ? { scale: 0.9 } : undefined}
-                  >
-                    <FaBell 
-                      className="icon" 
-                      fontSize={25} 
-                      onClick={() => showToast("Please log in to view notifications", 'warning')}
-                      style={{ cursor: 'pointer' }}
-                    />
-                  </motion.div>
-                )}
-                
-                {isHome && unreadNotificationCount > 0 && (
-                  <motion.div
-                    className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full opacity-75"
-                    variants={pulseAnimation}
-                    initial="initial"
-                    animate="animate"
-                    style={{ pointerEvents: 'none' }}
-                  />
-                )}
-              </div>
-            </div>
-            
-            {isLogin === false && !logInEmail ? (
-              <div className='loginButtons'>
-                <Button type='default' className='signUp' onClick={() => openAccount('signup')}>Sign Up</Button>
-                <Button type='primary' className='logIn' onClick={() => openAccount('login')}>
-                  LogIn
-                </Button>
-              </div>
+            {isLogin ? (
+              <>
+                <NotificationMenu open={openMenu} setOpen={setOpenMenu} showToast={showToast} />
+                <ProfileMenu open={openMenu} setOpen={setOpenMenu} openAccount={openAccount} showToast={showToast} />
+              </>
             ) : (
-              <div className='profile'>
-                {/* Enhanced User Profile Dropdown */}
-                <Dropdown
-                  popupRender={() => userProfileDropdown}
-                  trigger={['click']}
-                  placement="bottomRight"
-                  open={isProfileDropdownOpen}
-                  onOpenChange={setIsProfileDropdownOpen}
-                  overlayClassName="user-profile-dropdown"
-                  overlayStyle={{
-                    marginTop: '8px',
-                    marginRight: '16px',
-                    zIndex: 9999
-                  }}
-                >
-                  <motion.div
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                    className="flex items-center space-x-3 px-4 py-2 rounded-lg cursor-pointer transition-all duration-200 hover:bg-gray-50 hover:shadow-md"
-                    style={{ 
-                      border: '1px solid #e5e7eb',
-                      background: 'linear-gradient(135deg, #ffffff 0%, #f9fafb 100%)'
-                    }}
-                  >
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-r from-purple-600 to-blue-600 flex items-center justify-center">
-                      <UserOutlined style={{ fontSize: '18px', color: 'white' }} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <Text strong style={{ fontSize: "16px", color: '#374151' }} className="truncate block">
-                        {emailToShow || 'User'}
-                      </Text>
-                      <Text style={{ fontSize: "12px", color: '#6b7280' }} className="block">
-                        Click to manage
-                      </Text>
-                    </div>
-                    <motion.div
-                      animate={{ rotate: isProfileDropdownOpen ? 180 : 0 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <FaChevronDown style={{ fontSize: '12px', color: '#6b7280' }} />
-                    </motion.div>
-                  </motion.div>
-                </Dropdown>
-              </div>
+              <>
+                <button type="button" aria-label="Notifications" onClick={() => openAccount('login')} className="nav-icon">
+                  <FaBell aria-hidden="true" />
+                </button>
+                <div className='loginButtons'>
+                  <Button type='default' className='signUp' onClick={() => openAccount('signup')}>Sign Up</Button>
+                  <Button type='primary' className='logIn' onClick={() => openAccount('login')}>
+                    LogIn
+                  </Button>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -734,4 +144,3 @@ const handleLogOut = () => {
 }
 
 export default Navbar;
-
