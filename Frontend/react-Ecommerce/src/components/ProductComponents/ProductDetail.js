@@ -132,7 +132,10 @@ const { id } = useParams();
     }
   }, [reviewError]);
 
-const handleAddToCart = debounce(async () => {
+const handleAddToCart = debounce(async (e) => {
+
+  e.preventDefault();
+
   if (!isAuthenticated) {
     setToast({ message: 'You must be logged in to add to cart', type: 'warning', isVisible: true });
     return;
