@@ -59,6 +59,7 @@ export default function ProductGallery({ images, name }) {
           className="aspect-square min-w-0 flex-1 cursor-zoom-in overflow-hidden rounded bg-neutral-100 p-6"
         >
           <img
+            data-product-photo
             key={images[index]}
             src={photo(images[index], 1400)}
             alt={alt(index)}
@@ -80,7 +81,7 @@ export default function ProductGallery({ images, name }) {
           {images.map((image, i) => (
             <li key={image} className="aspect-square w-full shrink-0 snap-center p-4">
               <button type="button" aria-label={`Open photo ${i + 1} full screen`} onClick={() => setFullScreen(true)} className="h-full w-full">
-                <img src={photo(image, 900)} alt={alt(i)} loading="lazy" className="h-full w-full object-contain mix-blend-multiply" />
+                <img data-product-photo src={photo(image, 900)} alt={alt(i)} loading="lazy" className="h-full w-full object-contain mix-blend-multiply" />
               </button>
             </li>
           ))}
