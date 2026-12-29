@@ -77,7 +77,7 @@ function AppContent() {
 
   const favicon = document.getElementById('favicon');
   if (favicon) {
-    favicon.href = 'VibeMart3.png';
+    favicon.href = '/VibeMart3.png';
   }
 
   // Handle backdrop click to close modal
@@ -102,7 +102,7 @@ function AppContent() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/products" element={<Products />} />
-        <Route path="/product/:id" element={<ProductDetailPage />} />
+        <Route path="/product/:id" element={<ProductDetailPage onLogin={() => setLoginPage(true)} />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/orders" element={<OrderHistoryPage />} />
         <Route path="/orders/:orderId" element={<OrderDetailPage />} />
