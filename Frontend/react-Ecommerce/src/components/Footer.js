@@ -87,9 +87,9 @@ export default function Footer() {
             <ul className="space-y-4">
               {["About Us","Contact","Terms & Conditions","Privacy Policy","FAQs"].map((link,i)=>(
                 <li key={i}>
-                  <a href="#" className="text-gray-400 hover:text-white transition-colors duration-300 hover:underline">
+                  <button type="button" onClick={() => window.scrollTo(0, 0)} className="text-gray-400 hover:text-white transition-colors duration-300 hover:underline">
                     {link}
-                  </a>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -101,9 +101,9 @@ export default function Footer() {
             <ul className="space-y-4">
               {["My Account","Track Order","Shipping Info","Returns","Help Center"].map((link,i)=>(
                 <li key={i}>
-                  <a href="#" className="text-gray-400 hover:text-white transition-colors duration-300 hover:underline">
+                  <button type="button" onClick={() => window.scrollTo(0, 0)} className="text-gray-400 hover:text-white transition-colors duration-300 hover:underline">
                     {link}
-                  </a>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -153,7 +153,7 @@ export default function Footer() {
       </div>
 
       {/* Tailwind Animations */}
-      <style jsx>{`
+      <style>{`
         @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
         @keyframes fadeUp { from {opacity: 0; transform: translateY(20px);} to {opacity: 1; transform: translateY(0);} }
         @keyframes fadeDown { from {opacity: 0; transform: translateY(-20px);} to {opacity: 1; transform: translateY(0);} }

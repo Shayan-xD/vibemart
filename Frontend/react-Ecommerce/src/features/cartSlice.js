@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
+import { apiError } from '../app/apiError';
 import { addCartNotification } from './notificationSlice';
 import { reduceProductQuantity } from './productSlice';
 
@@ -57,7 +58,7 @@ export const addItemToCart = createAsyncThunk(
       return response.data; // { userEmail, cartItems }
     } catch (error) {
       console.error('addItemToCart: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to add item to cart');
+      return rejectWithValue(apiError(error, 'This was not added to your cart. Try again.'));
     }
   }
 );

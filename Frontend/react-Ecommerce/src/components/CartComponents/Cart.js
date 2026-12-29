@@ -10,7 +10,7 @@ import { UpdateUser } from "../../features/userSlice";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import Toast from "../Toast.js";
-import { Button, Card, TextInput, Select } from "flowbite-react";
+import { Button, TextInput } from "flowbite-react";
 import { HiOutlineTrash, HiPlus, HiMinus, HiLockClosed, HiShoppingBag, HiCreditCard, HiArchive, HiX } from "react-icons/hi";
 
 // Initialize Stripe
@@ -543,7 +543,7 @@ export default function CartPage() {
   const isAuthenticated = useSelector((state) => state.users?.isAuthenticated || false);
   const cartItemList = useSelector((state) => state.cart?.cartItemList || []);
   const taxRate = useSelector((state) => state.cart?.taxRate || 0);
-  const { loading: orderLoading, error: orderError } = useSelector((state) => state.orders || { loading: false, error: null });
+  const orderError = useSelector((state) => state.orders?.error);
   const currentUser = useSelector((state) => state.users?.users?.find((u) => u.email === state.users?.logInEmail) || null);
   const products = useSelector((state) => state.products?.productList || []);
 
@@ -627,7 +627,6 @@ export default function CartPage() {
 
   const handleRemoveItem = debounce(async (productId, quantity) => {
     console.log('handleRemoveItem: Starting', { productId, quantity });
-    const normalizedId = normalizeProductId(productId);
     
     try {
       await dispatch(removeItemFromCart({ userEmail, productId })).unwrap();
@@ -654,7 +653,6 @@ export default function CartPage() {
 
   const handleUpdateQuantity = debounce(async (productId, currentQuantity, newQuantity) => {
     console.log('handleUpdateQuantity: Starting', { productId, currentQuantity, newQuantity });
-    const normalizedId = normalizeProductId(productId);
     
     try {
       await dispatch(fetchProducts({ forceFetch: true }));

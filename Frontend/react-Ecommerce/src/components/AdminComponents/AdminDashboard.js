@@ -10,7 +10,6 @@ import ViewSellers from './ViewSellers';
 import ViewOrders from './ViewOrders';
 import { fetchSellers } from '../../features/sellerSlice';
 import { fetchAllOrders } from '../../features/orderSlice';
-import { fetchProducts } from '../../features/productSlice';
 
 // Register Chart.js components
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
@@ -618,7 +617,7 @@ function AdminDashboard({ adminLogin, setAdminLogin }) {
 
   return (
     <div className={`flex h-screen bg-gray-100 transition-all duration-1000 ${isLoaded ? 'opacity-100' : 'opacity-0'}`}>
-      <style jsx>{`
+      <style>{`
         @keyframes fadeInSlideDown {
           from {
             opacity: 0;

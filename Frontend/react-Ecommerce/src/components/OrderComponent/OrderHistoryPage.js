@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -10,8 +10,10 @@ export default function OrderHistoryPage() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const userEmail = useSelector((state) => state.users?.logInEmail);
-  const orders = useSelector((state) => 
-    state.orders?.orders?.filter(order => order.userEmail === userEmail) || []
+  const allOrders = useSelector((state) => state.orders.orders);
+  const orders = useMemo(
+    () => allOrders.filter(order => order.userEmail === userEmail),
+    [allOrders, userEmail]
   );
   const isAuthenticated = useSelector((state) => state.users?.isAuthenticated);
   const isLoading = useSelector((state) => state.orders?.loading);
@@ -58,7 +60,7 @@ export default function OrderHistoryPage() {
     return (
       <div className="container mx-auto px-4 py-8 max-w-7xl text-center">
         <p className="text-red-600">Error: {error}</p>
-        <Button onClick={() => dispatch(fetchOrdersByUser(userEmail))} gradientMonochrome="purple" className="mt-4">
+        <Button onClick={() => dispatch(fetchOrdersByUser(userEmail))} className="mt-4">
           Retry
         </Button>
       </div>
@@ -78,7 +80,7 @@ export default function OrderHistoryPage() {
           <HiShoppingBag className="w-8 h-8 text-purple-700" />
           Order History
         </h1>
-        <Button onClick={() => navigate("/")} gradientMonochrome="purple">
+        <Button onClick={() => navigate("/")}>
           <HiHome className="mr-2 h-5 w-5" />
           Back to Home
         </Button>
@@ -95,7 +97,7 @@ export default function OrderHistoryPage() {
           <p className="text-gray-600 mb-6">
             Your placed orders will appear here
           </p>
-          <Button onClick={() => navigate("/products")} gradientMonochrome="purple">
+          <Button onClick={() => navigate("/products")}>
             Start Shopping
           </Button>
         </Card>
@@ -133,14 +135,12 @@ export default function OrderHistoryPage() {
                     <div className="flex flex-col sm:flex-row gap-3">
                       <Button
                         onClick={() => navigate(`/orders/${order.orderId}`)}
-                        gradientMonochrome="purple"
                         outline
                       >
                         View Details
                       </Button>
                       {order.status === "pending" && (
                         <Button
-                          gradientMonochrome="failure"
                           outline
                           onClick={() => dispatch(cancelOrderWithNotification(order.orderId))}
                         >

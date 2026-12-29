@@ -329,7 +329,7 @@ const OrderDetailsModal = ({ order, isOpen, onClose, enrichOrderItems }) => {
       </div>
 
       {/* Add CSS keyframes for animation */}
-      <style jsx>{`
+      <style>{`
         @keyframes slideInUp {
           from {
             opacity: 0;

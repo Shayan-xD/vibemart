@@ -14,7 +14,6 @@ export default function ReviewSection() {
   const logInEmail = useSelector(state => state.users?.logInEmail);
 
   const [activeFilter, setActiveFilter] = useState("All Reviews");
-  const [hoveredReview, setHoveredReview] = useState(null);
   const [localReviews, setLocalReviews] = useState(reviews);
   const [showAll, setShowAll] = useState(false);
   const [toast, setToast] = useState({ message: '', type: '', isVisible: false });
@@ -235,8 +234,6 @@ export default function ReviewSection() {
               <div
                 key={review.id}
                 className="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300"
-                onMouseEnter={() => setHoveredReview(review.id)}
-                onMouseLeave={() => setHoveredReview(null)}
               >
                 {/* Review Header */}
                 <div className="flex items-center gap-4 mb-4">

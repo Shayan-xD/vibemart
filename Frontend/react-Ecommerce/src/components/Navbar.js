@@ -1,10 +1,10 @@
 //Best Nvabar version - (8-21-2004)
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import '../style/navbar2.css';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FaShoppingCart, FaBell, FaUser, FaEdit, FaMapMarkerAlt, FaSignOutAlt, FaChevronDown, FaTimes } from 'react-icons/fa';
-import { Button, Typography, Dropdown, Avatar, List, Empty, Modal, Input, Form, message } from 'antd';
-import { UserOutlined, ShoppingOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
+import { Button, Typography, Dropdown, List, Empty, Modal, Input, Form } from 'antd';
+import { UserOutlined, ShoppingOutlined } from '@ant-design/icons';
 import { useSelector, useDispatch } from 'react-redux';
 import { LogOut, UpdateUserName, UpdateShippingAddress} from '../features/userSlice';
 import { clearUserNotifications, fetchUserNotifications, markAsRead, markAllAsRead, removeNotification } from '../features/notificationSlice';
@@ -120,12 +120,12 @@ function Navbar({ setLoginPage, isLogin, showToast, setSignUpPage }) {
   const logInEmail = useSelector(state => state.users?.logInEmail);
   const logInName = useSelector(state => state.users?.logInName);
   const cartItemList = useSelector(state => state.cart?.cartItemList || []);
-  const notifications = useSelector(state => 
-    state.notifications?.notifications?.filter(n => n.userEmail === logInEmail) || []
+  const allNotifications = useSelector(state => state.notifications.notifications);
+  const notifications = useMemo(
+    () => allNotifications.filter(n => n.userEmail === logInEmail),
+    [allNotifications, logInEmail]
   );
-  const unreadNotificationCount = useSelector(state => 
-    state.notifications?.notifications?.filter(n => n.userEmail === logInEmail && !n.read).length || 0
-  );
+  const unreadNotificationCount = notifications.filter(n => !n.read).length;
 
   // Get current user data
   const users = useSelector(state => state.users?.users || []);
@@ -147,8 +147,6 @@ function Navbar({ setLoginPage, isLogin, showToast, setSignUpPage }) {
       setEmailToShow(null);
     }
   }, [isLogin, logInName]);
-
-  const {loginInEmail} = useSelector(store=>store=>users);
 
   useEffect(() => {
     let timeoutId;
@@ -498,9 +496,9 @@ const handleLogOut = () => {
   // Notification dropdown content
   const notificationDropdownContent = (
     <div className="notification-dropdown-container" style={{ backgroundColor: '#f5f5f5', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
-      <div className="p-4 border-b border-gray-200 flex justify-between items-center bg-[#f5f5f5]">
-        <Text strong className="text-lg">Notifications</Text>
-        <div>
+      <div className="p-4 border-b border-gray-200 flex flex-wrap justify-between items-center gap-x-3 bg-[#f5f5f5]">
+        <Text strong className="text-lg whitespace-nowrap">Notifications</Text>
+        <div className="whitespace-nowrap">
           {unreadNotificationCount > 0 && (
             <Button 
               type="text" 
@@ -706,11 +704,12 @@ const handleLogOut = () => {
               <div style={{ position: 'relative' }}>
                 {isLogin ? (
                   <Dropdown
-                    overlay={notificationDropdownContent}
+                    popupRender={() => notificationDropdownContent}
                     onOpenChange={handleBellOpenChange}
                     trigger={['click']}
                     placement="bottomRight"
                     overlayClassName="notification-dropdown"
+                    overlayStyle={{ zIndex: 9999 }}
                   >
                     <motion.div
                       variants={isHome && notificationAnimation ? bounceAnimation : {}}
@@ -787,11 +786,11 @@ const handleLogOut = () => {
               <div className='profile'>
                 {/* Enhanced User Profile Dropdown */}
                 <Dropdown
-                  overlay={userProfileDropdown}
+                  popupRender={() => userProfileDropdown}
                   trigger={['click']}
                   placement="bottomRight"
-                  visible={isProfileDropdownOpen}
-                  onVisibleChange={setIsProfileDropdownOpen}
+                  open={isProfileDropdownOpen}
+                  onOpenChange={setIsProfileDropdownOpen}
                   overlayClassName="user-profile-dropdown"
                   overlayStyle={{
                     marginTop: '8px',
@@ -843,12 +842,12 @@ const handleLogOut = () => {
             <span className="text-lg font-semibold text-gray-800">Edit Name</span>
           </div>
         }
-        visible={isEditModalOpen}
+        open={isEditModalOpen}
         onCancel={() => setIsEditModalOpen(false)}
         footer={null}
         className="edit-name-modal"
         centered
-        maskStyle={{ backgroundColor: 'rgba(0, 0, 0, 0.6)', backdropFilter: 'blur(4px)' }}
+        styles={{ mask: { backgroundColor: 'rgba(0, 0, 0, 0.6)', backdropFilter: 'blur(4px)' } }}
       >
         <Form
           form={form}
@@ -902,13 +901,13 @@ const handleLogOut = () => {
             <span className="text-lg font-semibold text-gray-800">Shipping Address</span>
           </div>
         }
-        visible={isAddressModalOpen}
+        open={isAddressModalOpen}
         onCancel={() => setIsAddressModalOpen(false)}
         footer={null}
         className="edit-address-modal"
         centered
         width={600}
-        maskStyle={{ backgroundColor: 'rgba(0, 0, 0, 0.6)', backdropFilter: 'blur(4px)' }}
+        styles={{ mask: { backgroundColor: 'rgba(0, 0, 0, 0.6)', backdropFilter: 'blur(4px)' } }}
       >
         <Form
           form={addressForm}

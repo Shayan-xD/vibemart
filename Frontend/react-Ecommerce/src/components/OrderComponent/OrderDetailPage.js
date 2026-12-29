@@ -82,7 +82,6 @@ export default function OrderDetailPage() {
     >
       <Button
         onClick={() => navigate("/orders")}
-        gradientMonochrome="purple"
         className="mb-6"
       >
         <HiArrowLeft className="mr-2 h-5 w-5" />
@@ -200,7 +199,6 @@ export default function OrderDetailPage() {
 
           {order.status === "pending" && (
             <Button
-              gradientMonochrome="failure"
               className="w-full mt-4"
               onClick={() => {
                 dispatch(cancelOrderWithNotification(order.orderId));
