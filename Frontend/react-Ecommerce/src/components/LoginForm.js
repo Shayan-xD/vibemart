@@ -88,7 +88,7 @@ const handleSubmit = async (e) => {
       {/* Brand Logo */}
       <div className="flex justify-center mb-4">
         <img
-          src="VibeMart1.png"
+          src="/VibeMart1.png"
           alt="VibeMart Logo"
           className="w-20 h-20 object-contain"
         />

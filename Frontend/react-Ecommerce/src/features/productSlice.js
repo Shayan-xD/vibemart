@@ -44,7 +44,7 @@ export const fetchProducts = createAsyncThunk(
       console.log('fetchProducts: Sending request to GET /api/products/all');
       const response = await axios.get(`${API_BASE_URL}/all`);
       console.log('fetchProducts: API response', response.data);
-      return response.data.length > 0 ? response.data : transformedProducts;
+      return response.data;
     } catch (error) {
       console.error('fetchProducts: Error', error.response?.data || error.message);
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch products');

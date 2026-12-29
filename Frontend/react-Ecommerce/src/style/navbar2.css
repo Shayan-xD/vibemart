@@ -22,6 +22,7 @@
 
 .left-nav {
   display: flex;
+  flex-shrink: 0;
   gap: 70px;
   align-items: center;
   position: relative;
@@ -109,13 +110,17 @@
 .right-nav {
   padding: 15px 20px;
   display: flex;
+  flex: 1;
+  min-width: 0;
   gap: 50px;
   align-items: center;
+  justify-content: flex-end;
 }
 
 .navSearch {
   padding: 10px 20px;
-  width: 600px;
+  width: 100%;
+  max-width: 600px;
   border: 1px solid #ccc;
   border-radius: 5px;
   outline: none;
@@ -149,6 +154,9 @@
 
 .search-bar {
   display: flex;
+  flex: 1;
+  min-width: 0;
+  margin-right: auto;
   align-items: center;
   gap: 2px;
 }

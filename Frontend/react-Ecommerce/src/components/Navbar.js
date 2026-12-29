@@ -1,16 +1,30 @@
 //Best Nvabar version - (8-21-2004)
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import '../style/navbar2.css';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FaShoppingCart, FaBell, FaUser, FaEdit, FaMapMarkerAlt, FaSignOutAlt, FaChevronDown, FaTimes } from 'react-icons/fa';
 import { Button, Typography, Dropdown, Avatar, List, Empty, Modal, Input, Form, message } from 'antd';
 import { UserOutlined, ShoppingOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import { useSelector, useDispatch } from 'react-redux';
 import { LogOut, UpdateUserName, UpdateShippingAddress} from '../features/userSlice';
 import { clearUserNotifications, fetchUserNotifications, markAsRead, markAllAsRead, removeNotification } from '../features/notificationSlice';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { productsUrl } from '../app/catalog';
+import NavSearch from './NavSearch';
 
 const { Text } = Typography;
+
+const MENU = [
+  {
+    Clothing: ['Men', 'Women', 'Kids', 'Shoes', 'Accessories'],
+    Gaming: ['Consoles', 'Games', 'Accessories', 'Controllers', 'Headsets'],
+    Home: ['Furniture', 'Kitchen', 'Decor', 'Bedding', 'Appliances'],
+  },
+  {
+    Electronics: ['Mobiles', 'Laptops', 'Cameras', 'Tablets', 'Wearables'],
+    Sports: ['Wearables', 'Equipment', 'Outdoor', 'Footwear', 'Accessories'],
+  },
+];
 
 // Animation variants
 const bounceAnimation = {
@@ -87,6 +101,19 @@ function Navbar({ setLoginPage, isLogin, showToast, setSignUpPage }) {
   const [addressForm] = Form.useForm();
 
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isHome = pathname === '/';
+  const headerRef = useRef(null);
+
+  // Pages below the fixed navbar use this height as their top spacing
+  useEffect(() => {
+    const header = headerRef.current;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--navbar-height', `${header.offsetHeight}px`);
+    });
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
   const dispatch = useDispatch();
 
   // Redux selectors
@@ -150,11 +177,6 @@ function Navbar({ setLoginPage, isLogin, showToast, setSignUpPage }) {
     }
     setPrevNotificationCount(unreadNotificationCount);
   }, [unreadNotificationCount, prevNotificationCount]);
-
-  // Navigation helper for categories
-  const goToProducts = (category, subCategory = null) => {
-    navigate('/products', { state: { category, subCategory } });
-  };
 
 const handleLogOut = () => {
 
@@ -581,13 +603,13 @@ const handleLogOut = () => {
   );
 
   return (
-    <div className='header'>
+    <div className='header' ref={headerRef}>
       <nav className='navbar'>
         <div className='left-nav'>
           <img
             className="navImage"
             alt="navLogo"
-            src='VibeMart-NavLogo.png'
+            src='/VibeMart-NavLogo.png'
             height="60px"
             width="180px"
             onClick={() => navigate('/')}
@@ -603,101 +625,38 @@ const handleLogOut = () => {
 
             {(isMenuOpen || showDropdown) && (
               <div className={`dropDown ${isMenuOpen ? 'show' : ''}`}>
-                <div className='drop1'>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div>
-                      <b style={{ fontSize: '18px' }} onClick={() => goToProducts("Clothing")}>
-                        <Link className="nav-Link2" to="#">Clothing</Link>
-                      </b>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginLeft: '1px' }}>
-                      <div onClick={() => goToProducts("Clothing", "Men")} className='sub-link'>Men</div>
-                      <div onClick={() => goToProducts("Clothing", "Women")} className='sub-link'>Women</div>
-                      <div onClick={() => goToProducts("Clothing", "Kids")} className='sub-link'>Kids</div>
-                      <div onClick={() => goToProducts("Clothing", "Shoes")} className='sub-link'>Shoes</div>
-                      <div onClick={() => goToProducts("Clothing", "Accessories")} className='sub-link'>Accessories</div>
-                    </div>
+                {MENU.map((row, index) => (
+                  <div key={index} className={`drop${index + 1}`}>
+                    {Object.entries(row).map(([category, subs]) => (
+                      <div key={category} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div>
+                          <b style={{ fontSize: '18px' }}>
+                            <Link className="nav-Link2" to={productsUrl({ category })}>{category}</Link>
+                          </b>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginLeft: '1px' }}>
+                          {subs.map((sub) => (
+                            <Link key={sub} className='sub-link' to={productsUrl({ category, sub })}>{sub}</Link>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div>
-                      <b style={{ fontSize: '18px' }} onClick={() => goToProducts("Gaming")}>
-                        <Link className="nav-Link2" to="#">Gaming</Link>
-                      </b>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginLeft: '1px' }}>
-                      <div onClick={() => goToProducts("Gaming", "Consoles")} className='sub-link'>Consoles</div>
-                      <div onClick={() => goToProducts("Gaming", "Games")} className='sub-link'>Games</div>
-                      <div onClick={() => goToProducts("Gaming", "Accessories")} className='sub-link'>Accessories</div>
-                      <div onClick={() => goToProducts("Gaming", "Controllers")} className='sub-link'>Controllers</div>
-                      <div onClick={() => goToProducts("Gaming", "Headsets")} className='sub-link'>Headsets</div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div>
-                      <b style={{ fontSize: '18px' }} onClick={() => goToProducts("Home")}>
-                        <Link className="nav-Link2" to="#">Home</Link>
-                      </b>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginLeft: '1px' }}>
-                      <div onClick={() => goToProducts("Home", "Furniture")} className='sub-link'>Furniture</div>
-                      <div onClick={() => goToProducts("Home", "Kitchen")} className='sub-link'>Kitchen</div>
-                      <div onClick={() => goToProducts("Home", "Decor")} className='sub-link'>Decor</div>
-                      <div onClick={() => goToProducts("Home", "Bedding")} className='sub-link'>Bedding</div>
-                      <div onClick={() => goToProducts("Home", "Appliances")} className='sub-link'>Appliances</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className='drop2'>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div>
-                      <b style={{ fontSize: '18px' }} onClick={() => goToProducts("Electronics")}>
-                        <Link className="nav-Link2" to="#">Electronics</Link>
-                      </b>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginLeft: '1px' }}>
-                      <div onClick={() => goToProducts("Electronics", "Mobiles")} className='sub-link'>Mobiles</div>
-                      <div onClick={() => goToProducts("Electronics", "Laptops")} className='sub-link'>Laptops</div>
-                      <div onClick={() => goToProducts("Electronics", "Cameras")} className='sub-link'>Cameras</div>
-                      <div onClick={() => goToProducts("Electronics", "Tablets")} className='sub-link'>Tablets</div>
-                      <div onClick={() => goToProducts("Electronics", "Wearables")} className='sub-link'>Wearables</div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div>
-                      <b style={{ fontSize: '18px' }} onClick={() => goToProducts("Sports")}>
-                        <Link className="nav-Link2" to="#">Sports</Link>
-                      </b>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginLeft: '1px' }}>
-                      <div onClick={() => goToProducts("Sports", "Wearables")} className='sub-link'>Wearables</div>
-                      <div onClick={() => goToProducts("Sports", "Equipment")} className='sub-link'>Equipment</div>
-                      <div onClick={() => goToProducts("Sports", "Outdoor")} className='sub-link'>Outdoor</div>
-                      <div onClick={() => goToProducts("Sports", "Footwear")} className='sub-link'>Footwear</div>
-                      <div onClick={() => goToProducts("Sports", "Accessories")} className='sub-link'>Accessories</div>
-                    </div>
-                  </div>
-                </div>
+                ))}
               </div>
             )}
           </div>
         </div>
 
         <div className='right-nav'>
-          <div className='search-bar'>
-            <input type="search" placeholder="Search" className='navSearch' />
-            <button className='navSearchButton'>Search</button>
-          </div>
+          {pathname === '/products' && <NavSearch />}
 
           <div className='icons'>
             <div style={{ display: "flex", gap: "40px", alignItems: "center" }}>
               {/* Enhanced Cart Icon with Animation and Count */}
               <div style={{ position: 'relative' }}>
                 <motion.div
-                  variants={cartAnimation ? bounceAnimation : {}}
+                  variants={isHome && cartAnimation ? bounceAnimation : {}}
                   initial="initial"
                   animate={cartAnimation ? "animate" : "initial"}
                 >
@@ -732,7 +691,7 @@ const handleLogOut = () => {
                   </div>
                 </motion.div>
                 
-                {cartCount > 0 && (
+                {isHome && cartCount > 0 && (
                   <motion.div
                     className="absolute -top-1 -right-1 w-3 h-3 bg-[#ffffff] rounded-full opacity-75"
                     variants={pulseAnimation}
@@ -754,7 +713,7 @@ const handleLogOut = () => {
                     overlayClassName="notification-dropdown"
                   >
                     <motion.div
-                      variants={notificationAnimation ? bounceAnimation : {}}
+                      variants={isHome && notificationAnimation ? bounceAnimation : {}}
                       initial="initial"
                       animate={notificationAnimation ? "animate" : "initial"}
                     >
@@ -793,8 +752,8 @@ const handleLogOut = () => {
                   </Dropdown>
                 ) : (
                   <motion.div
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
+                    whileHover={isHome ? { scale: 1.1 } : undefined}
+                    whileTap={isHome ? { scale: 0.9 } : undefined}
                   >
                     <FaBell 
                       className="icon" 
@@ -805,7 +764,7 @@ const handleLogOut = () => {
                   </motion.div>
                 )}
                 
-                {unreadNotificationCount > 0 && (
+                {isHome && unreadNotificationCount > 0 && (
                   <motion.div
                     className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full opacity-75"
                     variants={pulseAnimation}

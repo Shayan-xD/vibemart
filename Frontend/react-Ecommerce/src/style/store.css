@@ -1,0 +1,69 @@
+/* Products page and product page */
+.store {
+  font-family: 'Roboto', system-ui, sans-serif;
+  color: #171717;
+}
+
+.store :focus-visible {
+  outline: 2px solid #4B0082;
+  outline-offset: 2px;
+}
+
+/* The navbar is fixed and its height changes with the screen, so it reports its own height */
+.store-page {
+  padding-top: calc(var(--navbar-height, 120px) + 16px);
+}
+
+.store-skeleton {
+  background: #ececee;
+  animation: store-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes store-pulse {
+  to { opacity: 0.55; }
+}
+
+.store-chip,
+.store-fade {
+  animation: store-fade 150ms ease-out;
+}
+
+@keyframes store-fade {
+  from { opacity: 0; }
+}
+
+dialog.store::backdrop {
+  background: rgb(0 0 0 / 0.5);
+  animation: store-fade 180ms ease-out;
+}
+
+.store-drawer {
+  margin: 0 0 0 auto;
+  width: min(340px, 88vw);
+  height: 100dvh;
+  max-height: none;
+  animation: store-drawer 180ms ease-out;
+}
+
+@keyframes store-drawer {
+  from { transform: translateX(100%); }
+}
+
+.store-snap {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.store-snap::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store,
+  .store *,
+  dialog.store::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

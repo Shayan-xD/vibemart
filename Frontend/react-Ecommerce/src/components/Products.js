@@ -1,243 +1,210 @@
-import React, { useState, useEffect, useRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { useSelector, useDispatch } from "react-redux";
-import { fetchProducts } from "../features/productSlice"; // Adjust the import path
+import { useEffect, useMemo, useState } from 'react';
+import { useDispatch } from 'react-redux';
+import { useNavigationType, useSearchParams } from 'react-router-dom';
+import { FaSlidersH, FaTimes } from 'react-icons/fa';
+import { PAGE_SIZE, SORTS, filterProducts, formatPrice, readFilters, sortProducts } from '../app/catalog';
+import { useCatalog } from '../app/useCatalog';
+import { fetchProducts } from '../features/productSlice';
+import Dialog from './StoreComponents/Dialog';
+import Filters from './StoreComponents/Filters';
+import ProductCard, { ProductCardSkeleton } from './StoreComponents/ProductCard';
+import '../style/store.css';
 
-const Products = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
+const GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 xl:grid-cols-4 xl:gap-x-6';
+const FILTER_KEYS = ['q', 'category', 'sub', 'seller', 'min', 'max', 'rating', 'stock'];
+
+function activeChips(filters, names) {
+  const chips = [];
+  if (filters.q) chips.push([`"${filters.q}"`, { q: '' }]);
+  if (filters.category) chips.push([filters.category, { category: '', sub: [] }]);
+  filters.subs.forEach((sub) => chips.push([sub, { sub: filters.subs.filter((s) => s !== sub) }]));
+  if (filters.min !== null || filters.max !== null) {
+    const from = filters.min !== null && formatPrice(filters.min);
+    const to = filters.max !== null && formatPrice(filters.max);
+    chips.push([from && to ? `${from} to ${to}` : from ? `${from} and up` : `Up to ${to}`, { min: '', max: '' }]);
+  }
+  if (filters.rating) chips.push([`${filters.rating} stars and up`, { rating: '' }]);
+  if (filters.inStock) chips.push(['In stock', { stock: '' }]);
+  filters.sellers.forEach((email) =>
+    chips.push([names[email] || email, { seller: filters.sellers.filter((s) => s !== email) }])
+  );
+  return chips;
+}
+
+function Pagination({ page, pages, onChange }) {
+  const button = 'h-10 min-w-10 rounded border px-3 text-sm disabled:cursor-default disabled:opacity-40';
+  const plain = 'border-neutral-300 hover:enabled:bg-neutral-100';
+  // First, last, and the pages around the current one
+  const shown = Array.from({ length: pages }, (_, i) => i + 1).filter(
+    (n) => n === 1 || n === pages || Math.abs(n - page) <= 1
+  );
+  return (
+    <nav aria-label="Pages" className="mt-12 flex flex-wrap items-center justify-center gap-2">
+      <button type="button" disabled={page === 1} onClick={() => onChange(page - 1)} className={`${button} ${plain}`}>Previous</button>
+      {shown.map((n, i) => (
+        <span key={n} className="flex items-center gap-2">
+          {i > 0 && n - shown[i - 1] > 1 && <span aria-hidden="true">…</span>}
+          <button
+            type="button"
+            aria-label={`Page ${n}`}
+            aria-current={n === page ? 'page' : undefined}
+            onClick={() => onChange(n)}
+            className={`${button} ${n === page ? 'border-brand bg-brand text-white' : plain}`}
+          >
+            {n}
+          </button>
+        </span>
+      ))}
+      <button type="button" disabled={page === pages} onClick={() => onChange(page + 1)} className={`${button} ${plain}`}>Next</button>
+    </nav>
+  );
+}
+
+export default function Products() {
   const dispatch = useDispatch();
-  const { category, subCategory } = location.state || {};
-  
-  // Get products and status from Redux store
-  const products = useSelector(store => store.products?.productList || []);
-  const status = useSelector(store => store.products?.status || 'idle');
-  const error = useSelector(store => store.products?.error);
+  const navigationType = useNavigationType();
+  const [params, setParams] = useSearchParams();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { products, ratings, names, loading, failed } = useCatalog();
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const [filter, setFilter] = useState("");
-  const productsPerPage = 12;
-  const productGridRef = useRef(null);
+  const filters = useMemo(() => readFilters(params), [params]);
+  const lookups = useMemo(() => ({ ratings, names }), [ratings, names]);
+  const results = useMemo(
+    () => sortProducts(filterProducts(products, filters, lookups), filters.sort, ratings),
+    [products, filters, lookups, ratings]
+  );
 
-  // Fetch products when component mounts
+  const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
+  const page = Math.min(filters.page, pages);
+  const visible = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const chips = activeChips(filters, names);
+
   useEffect(() => {
-    window.scrollTo(0,0);
-    document.title = "VibeMart - Product Catalogue";
-    // Only fetch if we haven't loaded products yet or if status is idle
+    document.title = 'VibeMart - Products';
   }, []);
 
-  // Filter products based on category and search
-  const filteredProducts = products
-    .filter((product) => {
-      if (category && subCategory) {
-        return product.category === category && product.subCategory === subCategory;
-      } else if (category) {
-        return product.category === category;
-      } else {
-        return true;
-      }
-    })
-    .filter(product => 
-      product.name.toLowerCase().includes(filter.toLowerCase()) ||
-      product.category.toLowerCase().includes(filter.toLowerCase())
-    );
+  // New page or new filters start at the top; Back keeps the browser's own scroll position
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [params, navigationType]);
 
-  const totalPages = Math.ceil(filteredProducts.length / productsPerPage);
-  const startIndex = (currentPage - 1) * productsPerPage;
-  const currentProducts = filteredProducts.slice(startIndex, startIndex + productsPerPage);
-
-  const handlePageChange = (page) => {
-    setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  // Writes changes to the URL. Anything except a page change goes back to page 1.
+  const update = (changes) => {
+    const next = new URLSearchParams(params);
+    if (!('page' in changes)) next.delete('page');
+    Object.entries(changes).forEach(([key, value]) => {
+      next.delete(key);
+      [value].flat().forEach((item) => {
+        if (item !== '' && item !== null) next.append(key, item);
+      });
+    });
+    setParams(next);
   };
 
-  const scrollToProducts = () => {
-    productGridRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
+  const clearAll = () => update(Object.fromEntries(FILTER_KEYS.map((key) => [key, ''])));
 
-  // Loading state
-  if (status === 'loading') {
-    return (
-      <div style={{ paddingTop: "120px" }} className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading products...</p>
-        </div>
-      </div>
-    );
-  }
+  const heading = filters.q ? `Results for "${filters.q}"` : filters.category || 'All products';
+  const filterPanel = <Filters products={products} filters={filters} lookups={lookups} onChange={update} />;
 
-  // Error state
-  if (status === 'failed') {
+  if (failed) {
     return (
-      <div style={{ paddingTop: "120px" }} className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 flex items-center justify-center">
-        <div className="text-center text-red-600">
-          <p className="text-lg font-semibold">Error loading products</p>
-          <p className="mt-2">{error || 'Please try again later'}</p>
-          <button 
-            onClick={() => dispatch(fetchProducts())}
-            className="mt-4 px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
-          >
-            Retry
+      <main className="store store-page mx-auto min-h-screen max-w-[1400px] px-4 lg:px-8">
+        <div role="alert" className="py-20">
+          <h1 className="text-2xl font-medium">Products didn't load</h1>
+          <p className="mt-2 text-neutral-600">The shop can't reach the server right now. Check your connection and try again.</p>
+          <button type="button" onClick={() => dispatch(fetchProducts())} className="mt-6 h-11 rounded bg-brand px-6 font-medium text-white hover:bg-brand-dark">
+            Try again
           </button>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div style={{ paddingTop: "120px" }}>
-      <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100">
-        {/* Hero Section */}
-        <motion.div
-          initial={{ opacity: 0, y: -50 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="relative bg-gradient-to-r from-[#4B0082] to-purple-600 text-white py-16 px-4 sm:px-6 md:px-8 overflow-hidden"
-        >
-          <div className="max-w-7xl mx-auto text-center relative z-10">
-            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight drop-shadow-lg">
-              Welcome to VibeMart
-            </h1>
-            <p className="mt-4 text-lg sm:text-2xl max-w-2xl mx-auto opacity-90">
-              Discover a curated collection of premium products designed to elevate your lifestyle.
-            </p>
-            
-            {/* Search Input */}
-            <div className="mt-6 max-w-md mx-auto">
-              <input
-                type="text"
-                placeholder="Search products..."
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="w-full px-4 py-3 rounded-lg text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
-              />
+    <main className="store store-page mx-auto min-h-screen max-w-[1400px] px-4 pb-20 lg:px-8">
+      <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-10">
+        <aside aria-label="Filters" className="hidden pt-1 lg:block">
+          {loading ? <div className="store-skeleton h-96 rounded" /> : filterPanel}
+        </aside>
+
+        <section aria-busy={loading}>
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-neutral-200 pb-4">
+            <div className="min-w-0">
+              <h1 className="break-words text-2xl font-medium leading-tight">{heading}</h1>
+              <p role="status" className="mt-1 text-sm text-neutral-600">
+                {loading ? 'Loading products' : `${results.length} ${results.length === 1 ? 'product' : 'products'}`}
+              </p>
             </div>
-
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={scrollToProducts}
-              className="mt-6 px-6 py-3 bg-white text-[#4B0082] font-semibold rounded-lg shadow-md hover:bg-gray-100 transition-colors duration-200"
-            >
-              Browse Products
-            </motion.button>
-          </div>
-        </motion.div>
-
-        {/* Product Grid */}
-        <div className="max-w-7xl mx-auto p-4 sm:p-6 md:p-8">
-          {/* Results count */}
-          <div className="mb-6">
-            <p className="text-gray-600">
-              Showing {filteredProducts.length} product{filteredProducts.length !== 1 ? 's' : ''}
-              {category && ` in ${category}`}
-              {subCategory && ` > ${subCategory}`}
-            </p>
+            <div className="flex w-full items-center gap-3 sm:w-auto">
+              <button type="button" onClick={() => setDrawerOpen(true)} className="flex h-10 flex-1 items-center justify-center gap-2 rounded border border-neutral-400 px-4 text-sm sm:flex-none lg:hidden">
+                <FaSlidersH aria-hidden="true" /> Filters{chips.length > 0 && ` (${chips.length})`}
+              </button>
+              <label className="flex flex-1 items-center gap-2 text-sm text-neutral-600 sm:flex-none">
+                <span className="sr-only whitespace-nowrap sm:not-sr-only sm:whitespace-nowrap">Sort by</span>
+                <select value={filters.sort} onChange={(event) => update({ sort: event.target.value })} className="h-10 w-full rounded border-neutral-400 py-0 pl-3 pr-9 text-sm text-neutral-900 focus:border-brand focus:ring-brand">
+                  {Object.entries(SORTS).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </div>
 
-          <motion.div
-            ref={productGridRef}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.4 }}
-          >
-            <AnimatePresence>
-              {currentProducts.map((product) => (
-                <motion.div
-                  key={product._id || product.id} // Use _id or id
-                  layout
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 20 }}
-                  transition={{ duration: 0.4 }}
-                  className="relative bg-white rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow duration-300"
-                >
-                  <div className="absolute top-3 left-3 bg-black text-white text-xs font-semibold px-2 py-1 rounded-full">
-                    {product.category}
-                  </div>
-                  <img 
-                    src={product.image} 
-                    alt={product.name} 
-                    className="w-full h-56 object-cover" 
-                    onError={(e) => {
-                      e.target.src = 'https://via.placeholder.com/300x300?text=Image+Not+Found';
-                    }}
-                  />
-                  <div className="p-5">
-                    <h3 className="text-lg font-semibold text-gray-800 truncate">{product.name}</h3>
-                    <p className="text-gray-500 text-sm mt-1">{product.subCategory}</p>
-                    <p className="text-gray-400 text-xs mt-1">
-                      Seller: {product.sellerEmail || "seller@example.com"}
-                    </p>
-                    <p className="text-xl font-bold text-[#4B0082] mt-2">${product.price}</p>
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => navigate(`/product/${product._id || product.id}`)} // Use _id or id
-                      className="mt-4 w-full px-4 py-2 bg-[#4B0082] text-white rounded-lg hover:bg-[#3C0066] transition-colors duration-200"
-                    >
-                      View Product
-                    </motion.button>
-                  </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </motion.div>
-
-          {/* No products found */}
-          {filteredProducts.length === 0 && status === 'succeeded' && (
-            <div className="text-center py-12">
-              <p className="text-gray-500 text-lg">No products found.</p>
-              {filter && (
-                <button 
-                  onClick={() => setFilter("")}
-                  className="mt-4 px-4 py-2 bg-purple-600 text-white rounded-lg"
-                >
-                  Clear search
+          {chips.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {chips.map(([label, change]) => (
+                <button key={label} type="button" aria-label={`Remove filter: ${label}`} onClick={() => update(change)} className="store-chip flex min-h-8 items-center gap-2 rounded border border-brand/40 bg-brand-tint px-2.5 text-sm text-brand hover:border-brand">
+                  {label} <FaTimes aria-hidden="true" className="text-xs" />
                 </button>
+              ))}
+              <button type="button" onClick={clearAll} className="min-h-8 px-2 text-sm underline hover:text-brand">Clear all</button>
+            </div>
+          )}
+
+          {loading ? (
+            <div className={`mt-6 ${GRID}`}>
+              {Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)}
+            </div>
+          ) : visible.length > 0 ? (
+            <ul className={`mt-6 ${GRID}`}>
+              {visible.map((product) => (
+                <li key={product.id}>
+                  <ProductCard product={product} rating={ratings[product.id]} seller={names[product.sellerEmail]} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="py-16">
+              <h2 className="text-lg font-medium">{chips.length ? 'No products match these filters' : 'There are no products yet'}</h2>
+              {chips.length > 0 && (
+                <>
+                  <p className="mt-1 text-neutral-600">Remove a filter above, or start again.</p>
+                  <button type="button" onClick={clearAll} className="mt-5 h-11 rounded bg-brand px-6 font-medium text-white hover:bg-brand-dark">
+                    Clear all filters
+                  </button>
+                </>
               )}
             </div>
           )}
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex justify-center items-center mt-10 gap-3 flex-wrap">
-              <button 
-                onClick={() => handlePageChange(currentPage > 1 ? currentPage - 1 : 1)} 
-                disabled={currentPage === 1} 
-                className="px-4 py-2 rounded-lg bg-white text-gray-700 border border-gray-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Previous
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => (
-                <button 
-                  key={i} 
-                  onClick={() => handlePageChange(i + 1)} 
-                  className={`px-4 py-2 rounded-lg border ${
-                    currentPage === i + 1 
-                      ? "bg-[#4B0082] text-white border-[#4B0082]" 
-                      : "bg-white text-gray-700 border-gray-300 hover:bg-gray-100"
-                  }`}
-                >
-                  {i + 1}
-                </button>
-              ))}
-              <button 
-                onClick={() => handlePageChange(currentPage < totalPages ? currentPage + 1 : totalPages)} 
-                disabled={currentPage === totalPages} 
-                className="px-4 py-2 rounded-lg bg-white text-gray-700 border border-gray-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Next
-              </button>
-            </div>
-          )}
-        </div>
+          {pages > 1 && <Pagination page={page} pages={pages} onChange={(n) => update({ page: n === 1 ? '' : n })} />}
+        </section>
       </div>
-    </div>
-  );
-};
 
-export default Products;
+      <Dialog open={drawerOpen} onClose={() => setDrawerOpen(false)} label="Filters" className="store-drawer bg-white">
+        <div className="flex h-full flex-col">
+          <div className="flex items-center justify-between border-b border-neutral-200 py-3 pl-5 pr-3">
+            <h2 className="text-lg font-medium">Filters</h2>
+            <button type="button" aria-label="Close filters" onClick={() => setDrawerOpen(false)} className="p-3"><FaTimes /></button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-5">{filterPanel}</div>
+          <div className="border-t border-neutral-200 p-4">
+            <button type="button" onClick={() => setDrawerOpen(false)} className="h-11 w-full rounded bg-brand font-medium text-white">
+              Show {results.length} {results.length === 1 ? 'product' : 'products'}
+            </button>
+          </div>
+        </div>
+      </Dialog>
+    </main>
+  );
+}

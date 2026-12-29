@@ -5,7 +5,11 @@ module.exports = {
     "./node_modules/flowbite/**/*.js"
   ],
   theme: {
-    extend: {},
+    extend: {
+      colors: {
+        brand: { DEFAULT: '#4B0082', dark: '#380062', tint: '#F5F1F9' },
+      },
+    },
   },
   plugins: [
     require('flowbite/plugin')

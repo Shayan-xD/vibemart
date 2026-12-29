@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { productsUrl } from "../../app/catalog";
 
 const categories = [
   {
@@ -43,9 +44,8 @@ export default function CategorySection() {
   const navigate = useNavigate();
 
   // Navigation helper for categories
-  const goToProducts = (category, subCategory = null) => {
-    console.log("category")
-    navigate('/products', { state: { category, subCategory } });
+  const goToProducts = (category) => {
+    navigate(productsUrl({ category }));
   };
 
   return (
