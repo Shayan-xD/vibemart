@@ -1,6 +1,9 @@
+import { useState } from 'react';
+import axios from 'axios';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { RegisterUser, login, saveProfile } from '../../features/userSlice';
+import { apiError } from '../../app/apiError';
 import FormModal from './FormModal';
 import { Field, FormMessage, PasswordField, SubmitButton, TextButton } from './Fields';
 import useForm from './useForm';
@@ -31,7 +34,10 @@ export function LoginForm({ notice, onClose, onOpen, showToast, setAdminLogin })
       <form noValidate onSubmit={handleSubmit} className="space-y-5 pt-3">
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
         <Field label="Email" type="email" autoComplete="email" {...field('email')} />
-        <PasswordField label="Password" autoComplete="current-password" {...field('password')} />
+        <div>
+          <PasswordField label="Password" autoComplete="current-password" {...field('password')} />
+          <TextButton onClick={() => onOpen('forgot', { email: field('email').value })} className="mt-2">Forgot your password?</TextButton>
+        </div>
         <FormMessage>{formError}</FormMessage>
         <SubmitButton busy={busy} busyText="Logging in...">Log in</SubmitButton>
       </form>
@@ -72,6 +78,74 @@ export function SignUpForm({ onClose, onOpen, showToast }) {
       </form>
       <p className="mt-6 border-t border-neutral-200 pt-5 text-center text-sm">
         Already have an account? <TextButton onClick={() => onOpen('login')}>Log in</TextButton>
+      </p>
+    </FormModal>
+  );
+}
+
+const resetRequest = (path, body) => axios.post(`http://localhost:8080/api/password-reset/${path}`, body);
+
+export function ForgotPasswordForm({ email = '', onClose, onOpen }) {
+  const [sentTo, setSentTo] = useState('');
+  const { field, handleSubmit, busy, formError } = useForm({
+    initial: { email },
+    rules: { email: emailRule },
+    onSubmit: async (values) => {
+      try {
+        await resetRequest('request', { email: values.email.trim() });
+      } catch (error) {
+        throw apiError(error, 'The link was not sent. Try again.');
+      }
+      setSentTo(values.email.trim());
+    },
+  });
+
+  return (
+    <FormModal title="Forgot your password?" intro={sentTo ? undefined : 'Enter the email you use for VibeMart. We will send you a link to choose a new password.'} onClose={onClose}>
+      {sentTo ? (
+        <div className="store-fade space-y-5 pt-3">
+          <FormMessage tone="success">
+            If <strong className="break-words font-medium">{sentTo}</strong> has an account, a link is on its way. It works once and expires in 15 minutes.
+          </FormMessage>
+          <p className="text-sm text-neutral-700">Nothing after a minute? Check your spam folder, then <TextButton onClick={() => setSentTo('')}>send it again</TextButton>.</p>
+        </div>
+      ) : (
+        <form noValidate onSubmit={handleSubmit} className="space-y-5">
+          <Field label="Email" type="email" autoComplete="email" {...field('email')} />
+          <FormMessage>{formError}</FormMessage>
+          <SubmitButton busy={busy} busyText="Sending...">Send link</SubmitButton>
+        </form>
+      )}
+      <p className="mt-6 border-t border-neutral-200 pt-5 text-center text-sm">
+        <TextButton onClick={() => onOpen('login')}>Back to log in</TextButton>
+      </p>
+    </FormModal>
+  );
+}
+
+export function ResetPasswordForm({ token, onClose, onOpen }) {
+  const { field, handleSubmit, busy, formError } = useForm({
+    initial: { password: '' },
+    rules: { password: newPassword },
+    onSubmit: async ({ password }) => {
+      try {
+        await resetRequest('confirm', { token, password });
+      } catch (error) {
+        throw apiError(error, 'Your password was not changed. Try again.');
+      }
+      onOpen('login', { notice: 'Your password is changed. Log in with the new one.' });
+    },
+  });
+
+  return (
+    <FormModal title="Choose a new password" onClose={onClose}>
+      <form noValidate onSubmit={handleSubmit} className="space-y-5 pt-3">
+        <PasswordField label="New password" autoComplete="new-password" hint="At least 8 characters." {...field('password')} />
+        <FormMessage>{formError}</FormMessage>
+        <SubmitButton busy={busy} busyText="Saving...">Save new password</SubmitButton>
+      </form>
+      <p className="mt-6 border-t border-neutral-200 pt-5 text-center text-sm">
+        Link not working? <TextButton onClick={() => onOpen('forgot')}>Send a new one</TextButton>
       </p>
     </FormModal>
   );

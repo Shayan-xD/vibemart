@@ -3,26 +3,15 @@ package com.example.demo.controller;
 import com.example.demo.dto.UpdateUserRequest;
 import com.example.demo.dto.UserDTO;
 import com.example.demo.dto.UserResponseDTO;
-import com.example.demo.model.ShippingAddress;
 import com.example.demo.service.CloudinaryService;
+import com.example.demo.service.TokenService;
 import com.example.demo.service.UserService;
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import java.io.IOException;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.io.IOException;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/users")
@@ -32,15 +21,12 @@ public class UserController {
     private final UserService userService;
     private final CloudinaryService cloudinaryService;
 
-    @Value("${jwt.secret}")
-    private String jwtSecret;
+    private final TokenService tokenService;
 
-    @Value("${jwt.expiration}")
-    private long jwtExpiration;
-
-    public UserController(UserService userService, CloudinaryService cloudinaryService) {
+    public UserController(UserService userService, CloudinaryService cloudinaryService, TokenService tokenService) {
         this.userService = userService;
         this.cloudinaryService = cloudinaryService;
+        this.tokenService = tokenService;
     }
 
     @PostMapping
@@ -61,7 +47,9 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<UserResponseDTO> updateUser(@PathVariable Long id, @RequestBody UserDTO userDTO) {
+    public ResponseEntity<UserResponseDTO> updateUser(@PathVariable Long id, @RequestBody UserDTO userDTO,
+                                                      @RequestHeader(value = "Authorization", required = false) String authorization) {
+        tokenService.requireOwner(authorization, id);
         UserResponseDTO updatedUser = userService.updateUser(id, userDTO);
         return ResponseEntity.ok(updatedUser);
     }
@@ -69,7 +57,9 @@ public class UserController {
     @PatchMapping("/{id}/name-address")
     public ResponseEntity<UserResponseDTO> updateNameAndAddress(
             @PathVariable Long id,
-            @RequestBody UpdateUserRequest updateRequest) { // Use the new DTO
+            @RequestBody UpdateUserRequest updateRequest,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        tokenService.requireOwner(authorization, id);
 
         UserResponseDTO updatedUser = userService.updateNameAndAddress(
                 id,
@@ -81,67 +71,31 @@ public class UserController {
 
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id,
+                                           @RequestHeader(value = "Authorization", required = false) String authorization) {
+        tokenService.requireOwner(authorization, id);
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<UserResponseDTO> getUserById(@PathVariable Long id) {
+    public ResponseEntity<UserResponseDTO> getUserById(@PathVariable Long id,
+                                                       @RequestHeader(value = "Authorization", required = false) String authorization) {
+        tokenService.requireOwner(authorization, id);
         UserResponseDTO user = userService.getUserById(id);
         return ResponseEntity.ok(user);
-    }
-
-    @GetMapping
-    public ResponseEntity<List<UserResponseDTO>> getAllUsers() {
-        List<UserResponseDTO> users = userService.getAllUsers();
-        return ResponseEntity.ok(users);
     }
 
     // Returns the user the token belongs to, so the site can restore a login after a refresh.
     @GetMapping("/me")
     public ResponseEntity<UserResponseDTO> getCurrentUser(
             @RequestHeader(value = "Authorization", required = false) String authorization) {
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in");
-        }
-        String email;
-        try {
-            email = Jwts.parser()
-                    .setSigningKey(jwtSecret)
-                    .build()
-                    .parseSignedClaims(authorization.substring(7))
-                    .getPayload()
-                    .getSubject();
-        } catch (JwtException | IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Your login has expired. Please log in again");
-        }
-        return userService.findByEmail(email)
-                .map(ResponseEntity::ok)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "This account no longer exists"));
+        return ResponseEntity.ok(tokenService.requireUser(authorization));
     }
 
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> loginRequest) {
-        String email = loginRequest.get("email");
-        String password = loginRequest.get("password");
-
-        try {
-            UserResponseDTO user = userService.login(email, password);
-            String token = Jwts.builder()
-                    .setSubject(user.getEmail())
-                    .setIssuedAt(new Date())
-                    .setExpiration(new Date(System.currentTimeMillis() + jwtExpiration))
-                    .signWith(SignatureAlgorithm.HS512, jwtSecret)
-                    .compact();
-
-            Map<String, Object> response = new HashMap<>();
-            response.put("user", user);
-            response.put("token", token);
-
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            throw e;  // Re-throw to let Spring handle the error response
-        }
+        UserResponseDTO user = userService.login(loginRequest.get("email"), loginRequest.get("password"));
+        return ResponseEntity.ok(Map.of("user", user, "token", tokenService.create(user.getEmail())));
     }
 }
