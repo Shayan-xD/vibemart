@@ -170,52 +170,23 @@ export const addItemToCartWithNotification = (itemData) => async (dispatch, getS
     try {
       await dispatch(reduceProductQuantity({ productId: Number(productId), quantity })).unwrap();
     } catch (error) {
-      console.error('addItemToCartWithNotification: Failed to reduce stock', error.message);
-      dispatch(
-        addCartNotification({
-          userEmail,
-          productName: name,
-          action: 'warning',
-          quantity,
-          message: `Item "${name}" added to cart, but stock update failed: ${error.message}`,
-          productId: Number(productId)
-        })
-      );
+      console.error('addItemToCartWithNotification: Failed to reduce stock', error);
     }
 
     // Show success notification
-    console.log('addItemToCartWithNotification: Dispatching addCartNotification', {
-      userEmail,
-      productName: name,
-      action: 'added',
-      quantity,
-      message: `Item "${name}" added to cart!`,
-      productId: Number(productId)
-    });
     dispatch(
       addCartNotification({
         userEmail,
         productName: name,
         action: 'added',
         quantity,
-        message: `Item "${name}" added to cart!`,
         productId: Number(productId)
       })
     );
 
     return result; // Return CartDTO
   } catch (error) {
-    console.error('addItemToCartWithNotification: Error', error.message);
-    dispatch(
-      addCartNotification({
-        userEmail: itemData.userEmail,
-        productName: itemData.name,
-        action: 'error',
-        quantity: itemData.quantity,
-        message: `Failed to add "${itemData.name}" to cart: ${error.message}`,
-        productId: Number(itemData.productId)
-      })
-    );
+    console.error('addItemToCartWithNotification: Error', error);
     throw error; // Let the caller handle the error
   }
 };
@@ -243,7 +214,6 @@ export const updateItemQuantityWithNotification = (updateData) => async (dispatc
           productName: item.name,
           action: 'removed',
           quantity: 0,
-          message: `Item "${item.name}" removed from cart`,
           productId: Number(productId)
         })
       );
@@ -254,7 +224,6 @@ export const updateItemQuantityWithNotification = (updateData) => async (dispatc
           productName: item.name,
           action: 'updated',
           quantity,
-          message: `Updated "${item.name}" quantity to ${quantity}`,
           productId: Number(productId)
         })
       );
@@ -282,7 +251,6 @@ export const removeItemFromCartWithNotification = (removeData) => async (dispatc
         productName: item.name,
         action: 'removed',
         quantity: 0,
-        message: `Item "${item.name}" removed from cart`,
         productId: Number(productId)
       })
     );

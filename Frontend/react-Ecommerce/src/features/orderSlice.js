@@ -103,7 +103,6 @@ export const placeOrderAndNotify = createAsyncThunk(
           orderId,
           totalAmount,
           status: "pending",
-          message: `Order #${orderId.slice(0, 8)} created. Awaiting payment confirmation.`,
         })
       );
 
@@ -186,7 +185,6 @@ export const cancelOrderWithNotification = createAsyncThunk(
           orderId,
           totalAmount: order.totalAmount,
           status: "cancelled",
-          message: `Order #${orderId.slice(0, 8)} cancelled`,
         })
       );
 
@@ -263,7 +261,6 @@ export const updateOrderStatusWithNotification = createAsyncThunk(
           orderId,
           totalAmount: order.totalAmount,
           status,
-          message: `Order #${orderId.slice(0, 8)} status updated to ${status}`,
         })
       );
 

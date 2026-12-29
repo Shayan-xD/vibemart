@@ -1,6 +1,7 @@
 //Backend integration.(Working Slice except for main reviewSection)
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
+import { apiError } from '../app/apiError';
 
 const API_BASE_URL = 'http://localhost:8080/api/reviews';
 
@@ -53,48 +54,6 @@ export const fetchReviews = createAsyncThunk(
   }
 );
 
-// export const addReview = createAsyncThunk(
-//   'reviews/addReview',
-//   async (reviewData, { rejectWithValue }) => {
-//     try {
-//       console.log('addReview: Input review payload', JSON.stringify(reviewData, null, 2));
-//       const payload = {
-//         userEmail: reviewData.userEmail,
-//         productId: reviewData.productId,
-//         author: reviewData.author,
-//         avatar: reviewData.userImage || 'https://via.placeholder.com/64',
-//         rating: parseInt(reviewData.rating, 10),
-//         title: reviewData.title,
-//         content: reviewData.content,
-//         verified: reviewData.verified || false,
-//         badge: null,
-//         likes: 0,
-//         comments: 0,
-//         helpful: 0
-//       };
-//       console.log('addReview: Sending payload to POST /api/reviews', JSON.stringify(payload, null, 2));
-//       const response = await axios.post(`${API_BASE_URL}`, payload, {
-//         headers: { 'Content-Type': 'application/json' }
-//       });
-//       console.log('addReview: API response', response.data);
-//       return {
-//         ...response.data,
-//         id: response.data.id.toString(),
-//         productId: parseInt(response.data.productId),
-//         rating: parseInt(response.data.rating),
-//         verified: response.data.verified === true || response.data.verified === '1',
-//         date: new Date(response.data.date).toISOString().split('T')[0],
-//         userImage: reviewData.userImage,
-//         likedBy: [],
-//         markedHelpfulBy: []
-//       };
-//     } catch (error) {
-//       console.error('addReview: Error', error.response?.data || error.message);
-//       return rejectWithValue(error.response?.data?.message || 'Failed to add review');
-//     }
-//   }
-// );
-
 export const addReview = createAsyncThunk(
   'reviews/addReview',
   async (reviewData, { rejectWithValue }) => {
@@ -104,7 +63,7 @@ export const addReview = createAsyncThunk(
       userEmail: reviewData.userEmail,
       productId: reviewData.productId,
       author: reviewData.author,
-      avatar: reviewData.avatar || 'https://via.placeholder.com/64',
+      avatar: null,
       rating: parseInt(reviewData.rating, 10),
       title: reviewData.title,
       content: reviewData.content,
@@ -134,7 +93,7 @@ export const addReview = createAsyncThunk(
       };
     } catch (error) {
       console.error('addReview: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to add review');
+      return rejectWithValue(apiError(error, 'Could not save your review. Try again.'));
     }
   }
 );
@@ -163,7 +122,7 @@ export const updateReview = createAsyncThunk(
       };
     } catch (error) {
       console.error('updateReview: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to update review');
+      return rejectWithValue(apiError(error, 'Could not update your review. Try again.'));
     }
   }
 );
@@ -178,7 +137,7 @@ export const deleteReview = createAsyncThunk(
       return { id, userEmail };
     } catch (error) {
       console.error('deleteReview: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to delete review');
+      return rejectWithValue(apiError(error, 'Could not delete your review. Try again.'));
     }
   }
 );
@@ -274,10 +233,6 @@ const reviewSlice = createSlice({
         state.error = action.payload;
         console.log('fetchReviews: Rejected with error', action.payload);
       })
-      .addCase(addReview.pending, (state) => {
-        state.status = 'loading';
-        console.log('addReview: Pending');
-      })
       .addCase(addReview.fulfilled, (state, action) => {
         const { id } = action.payload;
         if (!state.reviews.some(r => r.id === id)) {
@@ -285,15 +240,6 @@ const reviewSlice = createSlice({
         }
         state.status = 'succeeded';
         console.log('addReview: Fulfilled with payload', action.payload);
-      })
-      .addCase(addReview.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload;
-        console.log('addReview: Rejected with error', action.payload);
-      })
-      .addCase(updateReview.pending, (state) => {
-        state.status = 'loading';
-        console.log('updateReview: Pending');
       })
       .addCase(updateReview.fulfilled, (state, action) => {
         const index = state.reviews.findIndex(r => r.id === action.payload.id);
@@ -306,24 +252,10 @@ const reviewSlice = createSlice({
         state.status = 'succeeded';
         console.log('updateReview: Fulfilled with payload', action.payload);
       })
-      .addCase(updateReview.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload;
-        console.log('updateReview: Rejected with error', action.payload);
-      })
-      .addCase(deleteReview.pending, (state) => {
-        state.status = 'loading';
-        console.log('deleteReview: Pending');
-      })
       .addCase(deleteReview.fulfilled, (state, action) => {
         state.reviews = state.reviews.filter(r => r.id !== action.payload.id);
         state.status = 'succeeded';
         console.log('deleteReview: Fulfilled with payload', action.payload);
-      })
-      .addCase(deleteReview.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload;
-        console.log('deleteReview: Rejected with error', action.payload);
       })
       .addCase(likeReview.pending, (state) => {
         state.status = 'loading';

@@ -4,9 +4,13 @@ import com.example.demo.dto.ReviewDTO;
 import com.example.demo.dto.ReviewResponseDTO;
 import com.example.demo.mapper.ReviewMapper;
 import com.example.demo.model.Review;
+import com.example.demo.repository.ProductRepository;
 import com.example.demo.repository.ReviewRepository;
+import com.example.demo.repository.UserRepository;
 import com.example.demo.service.ReviewService;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.transaction.Transactional;
 import java.time.LocalDate;
@@ -18,19 +22,57 @@ import java.util.stream.Collectors;
 public class ReviewServiceImpl implements ReviewService {
 
     private final ReviewRepository reviewRepository;
-    private final ReviewMapper reviewMapper;
+    private static final int MAX_TITLE_LENGTH = 255;
+    private static final int MAX_CONTENT_LENGTH = 2000;
 
-    public ReviewServiceImpl(ReviewRepository reviewRepository, ReviewMapper reviewMapper) {
+    private final ReviewMapper reviewMapper;
+    private final UserRepository userRepository;
+    private final ProductRepository productRepository;
+
+    public ReviewServiceImpl(ReviewRepository reviewRepository, ReviewMapper reviewMapper,
+                             UserRepository userRepository, ProductRepository productRepository) {
         this.reviewRepository = reviewRepository;
         this.reviewMapper = reviewMapper;
+        this.userRepository = userRepository;
+        this.productRepository = productRepository;
+    }
+
+    private static void validate(ReviewDTO dto) {
+        if (dto.getRating() < 1 || dto.getRating() > 5) {
+            throw badRequest("Choose a rating from 1 to 5 stars");
+        }
+        if (dto.getTitle() == null || dto.getTitle().isBlank()) {
+            throw badRequest("Add a title to your review");
+        }
+        if (dto.getTitle().length() > MAX_TITLE_LENGTH) {
+            throw badRequest("The title can be at most " + MAX_TITLE_LENGTH + " characters");
+        }
+        if (dto.getContent() == null || dto.getContent().isBlank()) {
+            throw badRequest("Write something in your review");
+        }
+        if (dto.getContent().length() > MAX_CONTENT_LENGTH) {
+            throw badRequest("The review can be at most " + MAX_CONTENT_LENGTH + " characters");
+        }
+    }
+
+    private static ResponseStatusException badRequest(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 
     @Override
     @Transactional
     public ReviewResponseDTO addReview(ReviewDTO reviewDTO) {
+        validate(reviewDTO);
+        if (reviewDTO.getUserEmail() == null || !userRepository.existsByEmail(reviewDTO.getUserEmail())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Log in to write a review");
+        }
+        if (reviewDTO.getProductId() == null || !productRepository.existsById(reviewDTO.getProductId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "This product no longer exists");
+        }
+
         Optional<Review> existing = reviewRepository.findByUserEmailAndProductId(reviewDTO.getUserEmail(), reviewDTO.getProductId());
         if (existing.isPresent()) {
-            throw new RuntimeException("You have already reviewed this product");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already reviewed this product. Edit your existing review instead");
         }
 
         Review review = reviewMapper.toEntity(reviewDTO);
@@ -42,6 +84,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional
     public ReviewResponseDTO updateReview(Long id, String userEmail, ReviewDTO reviewDTO) {
+        validate(reviewDTO);
         Review review = reviewRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Review not found"));
 

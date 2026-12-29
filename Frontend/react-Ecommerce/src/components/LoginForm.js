@@ -4,11 +4,10 @@ import { Button, Checkbox, Label, TextInput } from 'flowbite-react';
 import { login } from '../features/userSlice.js'
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { fetchCartByUserEmail } from '../features/cartSlice.js';
 
 function LoginForm(props) {
 
-  const { setLoginPage, setIsLogin, showToast, setSignUpPage, setAdminLogin } = props;
+  const { setLoginPage, showToast, setSignUpPage, setAdminLogin } = props;
 
   const navigate = useNavigate();
 
@@ -42,16 +41,9 @@ const handleSubmit = async (e) => {
     return;
   }
   
-  console.log('🚀 Login attempt with:', { email: handle.email, password: handle.password });
-  
   try {
     const result = await dispatcher(login(handle));
-    console.log('📡 Login result:', result);
-    
-    if (result.type === 'user/login/fulfilled') {
-      console.log('✅ Login successful!');
-    } else if (result.type === 'user/login/rejected') {
-      console.log('❌ Login failed:', result.payload);
+    if (result.type === 'user/login/rejected') {
       showToast(result.payload || 'Login failed', 'error');
     }
   } catch (error) {
@@ -65,12 +57,10 @@ const handleSubmit = async (e) => {
   // Handle authentication state changes
   useEffect(() => {
     if (isAuthenticated && logInEmail) {
-      setIsLogin(true);
       setLoginPage(false);
       showToast(`Welcome back, ${logInEmail}!`, 'success');
-      dispatcher(fetchCartByUserEmail(logInEmail));
     }
-  }, [isAuthenticated, logInEmail, setIsLogin, setLoginPage, showToast, dispatcher]);
+  }, [isAuthenticated, logInEmail, setLoginPage, showToast]);
 
   // Handle login errors
   useEffect(() => {

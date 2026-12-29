@@ -16,12 +16,16 @@ import AdminDashboard from './components/AdminComponents/AdminDashboard';
 import { useSelector } from 'react-redux';
 import { useDispatch } from 'react-redux';
 import { fetchProducts } from './features/productSlice'
+import { restoreSession } from './features/userSlice';
+import { fetchCartByUserEmail } from './features/cartSlice';
+import { fetchUserNotifications } from './features/notificationSlice';
 
 // Create a wrapper component to handle conditional rendering
 function AppContent() {
   const [loginPage, setLoginPage] = useState(false);
   const [signUpPage, setSignUpPage] = useState(false);
-  const [isLogin, setIsLogin] = useState(false);
+  const isLogin = useSelector(store => store.users.isAuthenticated);
+  const logInEmail = useSelector(store => store.users.logInEmail);
   const [toast, setToast] = useState({
     isVisible: false,
     message: '',
@@ -41,6 +45,18 @@ function AppContent() {
   };
 
   const dispatch = useDispatch();
+
+  // Restore the login after a refresh
+  useEffect(() => {
+    dispatch(restoreSession());
+  }, [dispatch]);
+
+  // Load the shopper's saved data after login or refresh
+  useEffect(() => {
+    if (!logInEmail) return;
+    dispatch(fetchCartByUserEmail(logInEmail));
+    dispatch(fetchUserNotifications(logInEmail));
+  }, [dispatch, logInEmail]);
 
   const status = useSelector(store => store.products?.status || 'idle');
   useEffect(() => {
@@ -79,7 +95,6 @@ function AppContent() {
           setLoginPage={setLoginPage}
           setSignUpPage={setSignUpPage}
           isLogin={isLogin}
-          setIsLogin={setIsLogin}
           showToast={showToast}
         />
       )}
@@ -103,7 +118,6 @@ function AppContent() {
           <LoginForm
             setLoginPage={setLoginPage}
             setSignUpPage={setSignUpPage}
-            setIsLogin={setIsLogin}
             showToast={showToast}
             setAdminLogin={setAdminLogin}
           />
@@ -117,7 +131,6 @@ function AppContent() {
             setSignUpPage={setSignUpPage}
             showToast={showToast}
             setLoginPage={setLoginPage}
-            setIsLogin={setIsLogin}
           />
         </div>
       )}

@@ -2,12 +2,12 @@
 import React, { useState, useEffect } from 'react';
 import '../style/navbar2.css';
 import { Link, useNavigate } from 'react-router-dom';
-import { FaShoppingCart, FaBell, FaUser, FaEdit, FaMapMarkerAlt, FaSignOutAlt, FaChevronDown } from 'react-icons/fa';
+import { FaShoppingCart, FaBell, FaUser, FaEdit, FaMapMarkerAlt, FaSignOutAlt, FaChevronDown, FaTimes } from 'react-icons/fa';
 import { Button, Typography, Dropdown, Avatar, List, Empty, Modal, Input, Form, message } from 'antd';
 import { UserOutlined, ShoppingOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import { useSelector, useDispatch } from 'react-redux';
 import { LogOut, UpdateUserName, UpdateShippingAddress} from '../features/userSlice';
-import { markAsRead, markAllAsRead, removeNotification } from '../features/notificationSlice';
+import { clearUserNotifications, fetchUserNotifications, markAsRead, markAllAsRead, removeNotification } from '../features/notificationSlice';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const { Text } = Typography;
@@ -74,11 +74,12 @@ const dropdownVariants = {
   }
 };
 
-function Navbar({ setLoginPage, isLogin, setIsLogin, showToast, setSignUpPage }) {
+function Navbar({ setLoginPage, isLogin, showToast, setSignUpPage }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [cartAnimation, setCartAnimation] = useState(false);
   const [notificationAnimation, setNotificationAnimation] = useState(false);
+  const [showAllNotifications, setShowAllNotifications] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
@@ -161,7 +162,6 @@ const handleLogOut = () => {
 
   if(confirmVal){
     dispatch(LogOut());
-    setIsLogin(false);
     setIsProfileDropdownOpen(false);
     showToast("Logged out successfully!","info");
     navigate('/');
@@ -182,10 +182,21 @@ const handleLogOut = () => {
     }
   };
 
+  const showError = (message) => showToast(message, 'error');
+
+  // Opening the bell loads the latest from the server
+  const handleBellOpenChange = (open) => {
+    if (open) {
+      dispatch(fetchUserNotifications(logInEmail)).unwrap().catch(showError);
+    } else {
+      setShowAllNotifications(false);
+    }
+  };
+
   // Handle notification click
   const handleNotificationClick = (notification) => {
     if (!notification.read) {
-      dispatch(markAsRead(notification.id));
+      dispatch(markAsRead(notification.id)).unwrap().catch(showError);
     }
     
     switch (notification.type) {
@@ -202,7 +213,16 @@ const handleLogOut = () => {
 
   // Handle mark all as read
   const handleMarkAllAsRead = () => {
-    dispatch(markAllAsRead(logInEmail));
+    dispatch(markAllAsRead(logInEmail)).unwrap().catch(showError);
+  };
+
+  const handleRemoveNotification = (event, id) => {
+    event.stopPropagation();
+    dispatch(removeNotification(id)).unwrap().catch(showError);
+  };
+
+  const handleClearNotifications = () => {
+    dispatch(clearUserNotifications(logInEmail)).unwrap().catch(showError);
   };
 
   // Handle edit name modal
@@ -453,21 +473,28 @@ const handleLogOut = () => {
     </motion.div>
   );
 
-  // Notification dropdown content (unchanged from original)
+  // Notification dropdown content
   const notificationDropdownContent = (
     <div className="notification-dropdown-container" style={{ backgroundColor: '#f5f5f5', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
       <div className="p-4 border-b border-gray-200 flex justify-between items-center bg-[#f5f5f5]">
         <Text strong className="text-lg">Notifications</Text>
-        {unreadNotificationCount > 0 && (
-          <Button 
-            type="text" 
-            size="small" 
-            onClick={handleMarkAllAsRead}
-            className="text-[#4B0082] hover:text-[#3B0062]"
-          >
-            Mark all as read
-          </Button>
-        )}
+        <div>
+          {unreadNotificationCount > 0 && (
+            <Button 
+              type="text" 
+              size="small" 
+              onClick={handleMarkAllAsRead}
+              className="text-[#4B0082] hover:text-[#3B0062]"
+            >
+              Mark all as read
+            </Button>
+          )}
+          {notifications.length > 0 && (
+            <Button type="text" size="small" onClick={handleClearNotifications}>
+              Clear all
+            </Button>
+          )}
+        </div>
       </div>
       
       <div className="overflow-y-auto max-h-80 bg-[#f5f5f5]">
@@ -480,7 +507,7 @@ const handleLogOut = () => {
           </div>
         ) : (
           <List
-            dataSource={notifications.slice(0, 10)}
+            dataSource={showAllNotifications ? notifications : notifications.slice(0, 10)}
             renderItem={(notification) => (
               <motion.div
                 variants={notificationItemVariants}
@@ -527,6 +554,14 @@ const handleLogOut = () => {
                         <div className="w-2 h-2 bg-[#4B0082] rounded-full mt-1"></div>
                       )}
                     </div>
+                    <button
+                      type="button"
+                      aria-label={`Delete notification: ${notification.title}`}
+                      onClick={(event) => handleRemoveNotification(event, notification.id)}
+                      className="flex-shrink-0 p-2 text-gray-400 hover:text-red-600"
+                    >
+                      <FaTimes />
+                    </button>
                   </div>
                 </List.Item>
               </motion.div>
@@ -535,9 +570,9 @@ const handleLogOut = () => {
         )}
       </div>
       
-      {notifications.length > 10 && (
+      {notifications.length > 10 && !showAllNotifications && (
         <div className="p-4 border-t border-gray-200 text-center bg-[#f5f5f5]">
-          <Button type="text" className="text-[#4B0082] hover:text-[#3B0062]">
+          <Button type="text" onClick={() => setShowAllNotifications(true)} className="text-[#4B0082] hover:text-[#3B0062]">
             View all notifications
           </Button>
         </div>
@@ -713,6 +748,7 @@ const handleLogOut = () => {
                 {isLogin ? (
                   <Dropdown
                     overlay={notificationDropdownContent}
+                    onOpenChange={handleBellOpenChange}
                     trigger={['click']}
                     placement="bottomRight"
                     overlayClassName="notification-dropdown"

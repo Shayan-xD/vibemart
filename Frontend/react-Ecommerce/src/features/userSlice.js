@@ -1,5 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
+import { apiError } from '../app/apiError';
+import { clearSession, getToken, loadSession, saveSession } from '../app/session';
 
 const userList = [{
   id: 1,
@@ -17,11 +19,13 @@ const userList = [{
   }
 }];
 
+const savedUser = loadSession();
+
 const initialState = {
   users: [],
-  isAuthenticated: false,
-  logInEmail: '',
-  logInName: '',
+  isAuthenticated: Boolean(savedUser),
+  logInEmail: savedUser?.email || '',
+  logInName: savedUser?.name || '',
   userImage : '',
   error: null
 };
@@ -38,20 +42,31 @@ export const fetchUsers = createAsyncThunk('user/fetchUsers', async (_, { reject
 
 export const login = createAsyncThunk('user/login', async ({ email, password }, { rejectWithValue }) => {
   try {
-    console.log('📤 Sending login request to backend with:', { email, password });
-    
     const response = await axios.post('http://localhost:8080/api/users/login', { email, password });
-    
-    console.log('📥 Backend response:', response.data);
+    saveSession(response.data.user, response.data.token);
     return response.data;
   } catch (error) {
-    console.error('🚨 Login API error:', error);
-    console.error('Error response:', error.response?.data);
-    console.error('Error status:', error.response?.status);
-    
     return rejectWithValue(error.response?.data?.message || 'Invalid Email or Password');
   }
 });
+
+// After a refresh: asks the server who the saved token belongs to.
+export const restoreSession = createAsyncThunk(
+  'user/restoreSession',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axios.get('http://localhost:8080/api/users/me', {
+        headers: { Authorization: `Bearer ${getToken()}` }
+      });
+      saveSession(response.data);
+      return response.data;
+    } catch (error) {
+      if (error.response?.status === 401) clearSession();
+      return rejectWithValue({ expired: error.response?.status === 401, message: apiError(error, 'Could not check your login') });
+    }
+  },
+  { condition: () => Boolean(getToken()) }
+);
 
 export const RegisterUser = createAsyncThunk('user/RegisterUser', async (userData, { rejectWithValue }) => {
   try {
@@ -221,7 +236,7 @@ const userSlice = createSlice({
       state.logInName = '';
       state.userImage = '';
       state.error = null;
-      localStorage.removeItem('token');
+      clearSession();
     },
     ClearError(state) {
       state.error = null;
@@ -238,12 +253,28 @@ const userSlice = createSlice({
         state.logInName = action.payload.user.name;
         state.userImage = action.payload.user.image;
         state.error = null;
-        localStorage.setItem('token', action.payload.token);
         
         // CRITICAL FIX: Add the logged-in user to the users array with their ID
         const userExists = state.users.some(user => user.id === action.payload.user.id);
         if (!userExists && action.payload.user.id) {
           state.users.push(action.payload.user);
+        }
+      })
+      .addCase(restoreSession.fulfilled, (state, action) => {
+        const user = action.payload;
+        state.isAuthenticated = true;
+        state.logInEmail = user.email;
+        state.logInName = user.name;
+        state.userImage = user.image;
+        state.users = [...state.users.filter(u => u.id !== user.id), user];
+      })
+      .addCase(restoreSession.rejected, (state, action) => {
+        // Keep the login if the server is only unreachable
+        if (action.payload?.expired) {
+          state.isAuthenticated = false;
+          state.logInEmail = '';
+          state.logInName = '';
+          state.userImage = '';
         }
       })
       .addCase(login.rejected, (state, action) => {

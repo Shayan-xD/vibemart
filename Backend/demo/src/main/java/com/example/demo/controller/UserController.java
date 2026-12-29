@@ -6,6 +6,7 @@ import com.example.demo.dto.UserResponseDTO;
 import com.example.demo.model.ShippingAddress;
 import com.example.demo.service.CloudinaryService;
 import com.example.demo.service.UserService;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import org.slf4j.Logger;
@@ -15,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.Date;
@@ -109,20 +111,36 @@ public class UserController {
         return ResponseEntity.ok(users);
     }
 
+    // Returns the user the token belongs to, so the site can restore a login after a refresh.
+    @GetMapping("/me")
+    public ResponseEntity<UserResponseDTO> getCurrentUser(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in");
+        }
+        String email;
+        try {
+            email = Jwts.parser()
+                    .setSigningKey(jwtSecret)
+                    .build()
+                    .parseSignedClaims(authorization.substring(7))
+                    .getPayload()
+                    .getSubject();
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Your login has expired. Please log in again");
+        }
+        return userService.findByEmail(email)
+                .map(ResponseEntity::ok)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "This account no longer exists"));
+    }
+
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(@RequestBody Map<String, String> loginRequest) {
-        System.out.println("🚀 Login request received: " + loginRequest);
-
         String email = loginRequest.get("email");
         String password = loginRequest.get("password");
 
-        System.out.println("📧 Email: " + email);
-        System.out.println("🔐 Password: " + password);
-
         try {
             UserResponseDTO user = userService.login(email, password);
-            System.out.println("✅ User found: " + user.getName());
-
             String token = Jwts.builder()
                     .setSubject(user.getEmail())
                     .setIssuedAt(new Date())
@@ -134,10 +152,8 @@ public class UserController {
             response.put("user", user);
             response.put("token", token);
 
-            System.out.println("📤 Sending response: " + response);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            System.out.println("❌ Login failed: " + e.getMessage());
             throw e;  // Re-throw to let Spring handle the error response
         }
     }

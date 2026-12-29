@@ -92,9 +92,6 @@ const { id } = useParams();
   const isAuthenticated = useSelector(state => state.users?.isAuthenticated);
   const logInEmail = useSelector(state => state.users?.logInEmail);
   const logInName = useSelector(state => state.users?.logInName);
-  const userImage = useSelector(state =>
-    state.users?.users?.find(u => u.email === logInEmail)?.image || ""
-  );
   const productReviews = useSelector(state =>
     state.reviews?.reviews?.map(review => ({
       ...review,
@@ -113,6 +110,8 @@ const { id } = useParams();
   const [newReview, setNewReview] = useState({ title: "", content: "", rating: 5 });
   const [editReview, setEditReview] = useState(null);
   const [showReviewForm, setShowReviewForm] = useState(false);
+  const [savingReview, setSavingReview] = useState(false);
+  const [reviewFormError, setReviewFormError] = useState('');
   const [toast, setToast] = useState({ message: '', type: '', isVisible: false });
   const [addToCartLoading, setAddToCartLoading] = useState(false);
   const [showSuccessBadge, setShowSuccessBadge] = useState(false);
@@ -196,6 +195,29 @@ const handleAddToCart = debounce(async (e) => {
 }, 300);
 
 
+  const closeReviewForm = () => {
+    setNewReview({ title: "", content: "", rating: 5 });
+    setEditReview(null);
+    setReviewFormError('');
+    setShowReviewForm(false);
+  };
+
+  // Waits for the server. On failure the form stays open with the shopper's text in it.
+  const saveReview = async (action, successMessage) => {
+    if (savingReview) return;
+    setSavingReview(true);
+    setReviewFormError('');
+    try {
+      await dispatch(action).unwrap();
+      closeReviewForm();
+      setToast({ message: successMessage, type: 'success', isVisible: true });
+    } catch (message) {
+      setReviewFormError(message);
+    } finally {
+      setSavingReview(false);
+    }
+  };
+
   const handleReviewSubmit = (e) => {
     e.preventDefault();
     
@@ -208,24 +230,15 @@ const handleAddToCart = debounce(async (e) => {
       return;
     }
 
-    dispatch(addReview({
+    saveReview(addReview({
       userEmail: logInEmail,
       productId: parseInt(id),
       author: logInName,
       title: newReview.title,
       content: newReview.content,
       rating: newReview.rating,
-      verified: false,
-      userImage: userImage
-    }));
-
-    setNewReview({ title: "", content: "", rating: 5 });
-    setShowReviewForm(false);
-    setToast({ 
-      message: 'Review submitted!', 
-      type: 'success', 
-      isVisible: true 
-    });
+      verified: false
+    }), 'Review submitted!');
   };
 
   const handleEditReview = (review) => {
@@ -259,25 +272,16 @@ const handleAddToCart = debounce(async (e) => {
       return;
     }
 
-    dispatch(updateReview({
+    saveReview(updateReview({
       id: editReview.id,
       userEmail: logInEmail,
       title: newReview.title,
       content: newReview.content,
       rating: newReview.rating
-    }));
-
-    setNewReview({ title: "", content: "", rating: 5 });
-    setEditReview(null);
-    setShowReviewForm(false);
-    setToast({ 
-      message: 'Review updated!', 
-      type: 'success', 
-      isVisible: true 
-    });
+    }), 'Review updated!');
   };
 
-  const handleDeleteReview = (reviewId) => {
+  const handleDeleteReview = async (reviewId) => {
     const review = productReviews.find(r => r.id === reviewId);
     
     if (!isAuthenticated || !review || review.userEmail !== logInEmail) {
@@ -289,16 +293,12 @@ const handleAddToCart = debounce(async (e) => {
       return;
     }
 
-    dispatch(deleteReview({ 
-      id: reviewId, 
-      userEmail: logInEmail 
-    }));
-
-    setToast({ 
-      message: 'Review deleted!', 
-      type: 'success', 
-      isVisible: true 
-    });
+    try {
+      await dispatch(deleteReview({ id: reviewId, userEmail: logInEmail })).unwrap();
+      setToast({ message: 'Review deleted!', type: 'success', isVisible: true });
+    } catch (message) {
+      setToast({ message, type: 'error', isVisible: true });
+    }
   };
 
   const handleReviewLike = (reviewId) => {
@@ -682,6 +682,7 @@ const handleAddToCart = debounce(async (e) => {
                     onChange={(e) => setNewReview({...newReview, title: e.target.value})}
                     className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#4B0082] focus:border-[#4B0082] outline-none transition-all duration-200"
                     placeholder="Summary of your review"
+                    maxLength={255}
                     required
                   />
                 </div>
@@ -696,27 +697,29 @@ const handleAddToCart = debounce(async (e) => {
                     onChange={(e) => setNewReview({...newReview, content: e.target.value})}
                     className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#4B0082] focus:border-[#4B0082] outline-none transition-all duration-200 min-h-[150px]"
                     placeholder="Share your experience with this product"
+                    maxLength={2000}
                     required
                   />
                 </div>
                 
+                {reviewFormError && (
+                  <p role="alert" className="mb-6 text-red-700">{reviewFormError}</p>
+                )}
+                
                 <div className="flex gap-4">
                   <motion.button
                     type="submit"
+                    disabled={savingReview}
                     className="bg-gradient-to-r from-[#4B0082] to-[#3B0062] text-white px-8 py-3 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl transition-all duration-200 flex-1"
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.98 }}
                   >
-                    {editReview ? 'Update Review' : 'Submit Review'}
+                    {savingReview ? 'Saving...' : editReview ? 'Update Review' : 'Submit Review'}
                   </motion.button>
                   
                   <motion.button
                     type="button"
-                    onClick={() => {
-                      setShowReviewForm(false);
-                      setEditReview(null);
-                      setNewReview({ title: "", content: "", rating: 5 });
-                    }}
+                    onClick={closeReviewForm}
                     className="bg-gray-100 text-gray-700 px-8 py-3 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl transition-all duration-200 flex-1"
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.98 }}

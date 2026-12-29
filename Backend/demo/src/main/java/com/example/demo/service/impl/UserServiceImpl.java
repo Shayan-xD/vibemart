@@ -125,6 +125,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -240,26 +241,20 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public Optional<UserResponseDTO> findByEmail(String email) {
+        return userRepository.findByEmail(email).map(userMapper::toDTO);
+    }
+
+    @Override
     public UserResponseDTO login(String email, String password) {
-        System.out.println("🔍 Looking for user with email: " + email);
-
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> {
-                    System.out.println("❌ User not found with email: " + email);
-                    return new RuntimeException("Invalid email or password");
-                });
-
-        System.out.println("👤 Found user: " + user.getName());
-        System.out.println("🔐 Stored password: " + user.getPassword());
-        System.out.println("🔐 Provided password: " + password);
+                .orElseThrow(() -> new RuntimeException("Invalid email or password"));
 
         // Plain text password comparison
         if (!user.getPassword().equals(password)) {
-            System.out.println("❌ Password mismatch!");
             throw new RuntimeException("Invalid email or password");
         }
 
-        System.out.println("✅ Password matches!");
         return userMapper.toDTO(user);
     }
 }

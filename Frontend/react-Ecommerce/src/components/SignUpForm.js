@@ -18,7 +18,7 @@ const selectUserData = createSelector(
   })
 );
 
-function SignUpForm({ setSignUpPage, showToast, setLoginPage, setIsLogin }) {
+function SignUpForm({ setSignUpPage, showToast, setLoginPage }) {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [isMounted, setIsMounted] = useState(false);
@@ -61,12 +61,11 @@ function SignUpForm({ setSignUpPage, showToast, setLoginPage, setIsLogin }) {
   // Handle authentication state
   useEffect(() => {
     if (isAuthenticated && logInEmail && logInName) {
-      setIsLogin(true);
       showToast('Welcome back!', 'success');
       navigate('/');
       setSignUpPage(false);
     }
-  }, [isAuthenticated, logInEmail, logInName, navigate, setSignUpPage, showToast, setIsLogin]);
+  }, [isAuthenticated, logInEmail, logInName, navigate, setSignUpPage, showToast]);
 
   // Handle errors from Redux
   useEffect(() => {
@@ -162,7 +161,6 @@ const handleSubmit = async (e) => {
       
       if (login.fulfilled.match(loginResult)) {
         // Login successful
-        setIsLogin(true);
         showToast('Registration and login successful! Welcome!', 'success');
         navigate('/');
         setSignUpPage(false);

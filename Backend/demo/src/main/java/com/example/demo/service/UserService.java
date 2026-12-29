@@ -4,6 +4,7 @@ import com.example.demo.dto.UserDTO;
 import com.example.demo.dto.UserResponseDTO;
 import com.example.demo.model.ShippingAddress;
 import java.util.List;
+import java.util.Optional;
 
 public interface UserService {
     UserResponseDTO createUser(UserDTO userDTO);
@@ -12,5 +13,6 @@ public interface UserService {
     void deleteUser(Long id);
     UserResponseDTO getUserById(Long id);
     List<UserResponseDTO> getAllUsers();
+    Optional<UserResponseDTO> findByEmail(String email);
     UserResponseDTO login(String email, String password);
 }
