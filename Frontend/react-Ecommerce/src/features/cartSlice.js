@@ -7,7 +7,7 @@ import { reduceProductQuantity } from './productSlice';
 const API_BASE_URL = 'http://localhost:8080/api/carts';
 
 const initialState = {
-  cartItemList: [], // [{ userEmail: string, cart: Array<{ productId: number, name: string, price: number, quantity: number, image: string, addedAt: string|null }> }]
+  cartItemList: [],
   taxRate: 0.08,
   status: 'idle',
   error: null
