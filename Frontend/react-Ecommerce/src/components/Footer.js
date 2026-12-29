@@ -145,7 +145,7 @@ export default function Footer() {
           </p>
           <div className="flex items-center gap-4">
             {/* Payment Icons */}
-            <img src="https://upload.wikimedia.org/wikipedia/commons/4/41/Visa_Logo.png" alt="Visa" className="h-8 object-contain"/>
+            <img src="/visa.svg" alt="Visa" className="h-8 object-contain"/>
             <img src="https://upload.wikimedia.org/wikipedia/commons/0/04/Mastercard-logo.png" alt="Mastercard" className="h-8 object-contain"/>
             <img src="https://upload.wikimedia.org/wikipedia/commons/b/b5/PayPal.svg" alt="PayPal" className="h-8 object-contain"/>
           </div>
