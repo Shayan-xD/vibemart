@@ -58,6 +58,43 @@ dialog.store::backdrop {
   display: none;
 }
 
+/* Account forms: full screen on phones, a centred window from 640px */
+.form-modal {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  animation: form-modal 180ms ease-out;
+}
+
+.form-modal > div {
+  height: 100%;
+}
+
+@media (min-width: 640px) {
+  .form-modal {
+    width: 460px;
+    height: fit-content;
+    max-height: 90dvh;
+    margin: auto;
+    border-radius: 8px;
+  }
+
+  .form-modal > div {
+    height: auto;
+  }
+}
+
+/* Fields show focus with their border and ring */
+.form-modal input:focus-visible {
+  outline: none;
+}
+
+@keyframes form-modal {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .store,
   .store *,

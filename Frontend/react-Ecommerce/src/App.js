@@ -4,14 +4,13 @@ import Products from './components/Products';
 import './App.css';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
-import LoginForm from './components/LoginForm';
+import AccountModal from './components/forms/AccountModal';
 import Toast from './components/Toast';
 import { useEffect, useState } from 'react';
 import ProductDetailPage from './components/ProductComponents/ProductDetail';
 import CartPage from './components/CartComponents/Cart';
 import OrderHistoryPage from './components/OrderComponent/OrderHistoryPage';
 import OrderDetailPage from './components/OrderComponent/OrderDetailPage';
-import SignUpForm from './components/SignUpForm';
 import AdminDashboard from './components/AdminComponents/AdminDashboard';
 import { useSelector } from 'react-redux';
 import { useDispatch } from 'react-redux';
@@ -22,8 +21,8 @@ import { fetchUserNotifications } from './features/notificationSlice';
 
 // Create a wrapper component to handle conditional rendering
 function AppContent() {
-  const [loginPage, setLoginPage] = useState(false);
-  const [signUpPage, setSignUpPage] = useState(false);
+  const [account, setAccount] = useState(null); // the open account form, see AccountModal
+  const openAccount = (form, options) => setAccount({ form, ...options });
   const isLogin = useSelector(store => store.users.isAuthenticated);
   const logInEmail = useSelector(store => store.users.logInEmail);
   const [toast, setToast] = useState({
@@ -80,20 +79,12 @@ function AppContent() {
     favicon.href = '/VibeMart3.png';
   }
 
-  // Handle backdrop click to close modal
-  const handleBackdropClick = (e) => {
-    if (e.target === e.currentTarget) {
-      setLoginPage(false);
-    }
-  };
-
   return (
     <div>
       {/* Conditionally render Navbar */}
       {!isAdminDashboard && (
         <Navbar
-          setLoginPage={setLoginPage}
-          setSignUpPage={setSignUpPage}
+          openAccount={openAccount}
           isLogin={isLogin}
           showToast={showToast}
         />
@@ -102,7 +93,7 @@ function AppContent() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/products" element={<Products />} />
-        <Route path="/product/:id" element={<ProductDetailPage onLogin={() => setLoginPage(true)} />} />
+        <Route path="/product/:id" element={<ProductDetailPage onLogin={() => openAccount('login')} />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/orders" element={<OrderHistoryPage />} />
         <Route path="/orders/:orderId" element={<OrderDetailPage />} />
@@ -112,28 +103,7 @@ function AppContent() {
       {/* Conditionally render Footer */}
       {!isAdminDashboard && <Footer />}
 
-      {/* Login Form */}
-      {loginPage && (
-        <div className="backdrop-login" onClick={handleBackdropClick}>
-          <LoginForm
-            setLoginPage={setLoginPage}
-            setSignUpPage={setSignUpPage}
-            showToast={showToast}
-            setAdminLogin={setAdminLogin}
-          />
-        </div>
-      )}
-
-      {/* SignUp Form */}
-      {signUpPage && (
-        <div className="backdrop-login" onClick={handleBackdropClick}>
-          <SignUpForm
-            setSignUpPage={setSignUpPage}
-            showToast={showToast}
-            setLoginPage={setLoginPage}
-          />
-        </div>
-      )}
+      <AccountModal account={account} setAccount={setAccount} showToast={showToast} setAdminLogin={setAdminLogin} />
 
       {/* Toast Notification */}
       <Toast

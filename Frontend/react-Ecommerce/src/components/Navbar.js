@@ -3,10 +3,10 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import '../style/navbar2.css';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FaShoppingCart, FaBell, FaUser, FaEdit, FaMapMarkerAlt, FaSignOutAlt, FaChevronDown, FaTimes } from 'react-icons/fa';
-import { Button, Typography, Dropdown, List, Empty, Modal, Input, Form } from 'antd';
+import { Button, Typography, Dropdown, List, Empty } from 'antd';
 import { UserOutlined, ShoppingOutlined } from '@ant-design/icons';
 import { useSelector, useDispatch } from 'react-redux';
-import { LogOut, UpdateUserName, UpdateShippingAddress} from '../features/userSlice';
+import { LogOut } from '../features/userSlice';
 import { clearUserNotifications, fetchUserNotifications, markAsRead, markAllAsRead, removeNotification } from '../features/notificationSlice';
 import { motion } from 'framer-motion';
 import { productsUrl } from '../app/catalog';
@@ -88,18 +88,13 @@ const dropdownVariants = {
   }
 };
 
-function Navbar({ setLoginPage, isLogin, showToast, setSignUpPage }) {
+function Navbar({ openAccount, isLogin, showToast }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [cartAnimation, setCartAnimation] = useState(false);
   const [notificationAnimation, setNotificationAnimation] = useState(false);
   const [showAllNotifications, setShowAllNotifications] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
-  const [form] = Form.useForm();
-  const [addressForm] = Form.useForm();
-
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isHome = pathname === '/';
@@ -127,9 +122,6 @@ function Navbar({ setLoginPage, isLogin, showToast, setSignUpPage }) {
   );
   const unreadNotificationCount = notifications.filter(n => !n.read).length;
 
-  // Get current user data
-  const users = useSelector(state => state.users?.users || []);
-  const currentUser = users.find(user => user.email === logInEmail);
 
   // Get current user's cart
   const currentCart = cartItemList.find(cart => cart.userEmail === logInEmail);
@@ -245,110 +237,10 @@ const handleLogOut = () => {
     dispatch(clearUserNotifications(logInEmail)).unwrap().catch(showError);
   };
 
-  // Handle edit name modal
-  const handleEditName = () => {
-    form.setFieldsValue({ name: logInName });
-    setIsEditModalOpen(true);
+  const openProfileForm = (form) => {
     setIsProfileDropdownOpen(false);
+    openAccount(form);
   };
-
-  // Handle edit address modal
-  const handleEditAddress = () => {
-    if (currentUser?.shippingAddress) {
-      addressForm.setFieldsValue(currentUser.shippingAddress);
-    }
-    setIsAddressModalOpen(true);
-    setIsProfileDropdownOpen(false);
-  };
-
-  // Handle name update
-  // const handleNameUpdate = async (values) => {
-  //   try {
-  //      dispatch(UpdateNameAndAddress({ 
-  //       email: logInEmail, 
-  //       name: values.name 
-  //     }));
-  //     setIsEditModalOpen(false);
-  //     if (showToast) {
-  //       showToast("Name updated successfully!", 'success');
-  //     }
-  //   } catch (error) {
-  //     if (showToast) {
-  //       showToast("Failed to update name", 'error');
-  //     }
-  //   }
-  // };
-
-  // // Handle address update
-  // const handleAddressUpdate = async (values) => {
-  //   try {
-  //     dispatch(UpdateNameAndAddress({ 
-  //       email: logInEmail, 
-  //       shippingAddress: values 
-  //     }));
-  //     setIsAddressModalOpen(false);
-  //     if (showToast) {
-  //       showToast("Address updated successfully!", 'success');
-  //     }
-  //   } catch (error) {
-  //     if (showToast) {
-  //       showToast("Failed to update address", 'error');
-  //     }
-  //   }
-  // };
-
-  // Handle name update - FIXED VERSION
-  const handleNameUpdate = async (values) => {
-    console.log("🔍 handleNameUpdate called with values:", values);
-    console.log("📧 Email being sent:", logInEmail);
-
-    try {
-      // ✅ Add .unwrap() to properly handle the async action
-      await dispatch(UpdateUserName({ 
-        email: logInEmail, 
-        newName: values.name  // ✅ Fixed parameter name (should be newName, not name)
-      })).unwrap();   // ← .unwrap() is CRITICAL here
-
-      console.log("✅ Name update dispatched successfully");
-      setIsEditModalOpen(false);
-      
-      if (showToast) {
-        showToast("Name updated successfully!", 'success');
-      }
-    } catch (error) {
-      console.error("❌ Error in handleNameUpdate:", error);
-      if (showToast) {
-        showToast(error || "Failed to update name", 'error');
-      }
-    }
-  };
-
-  // Handle address update - FIXED VERSION  
-  const handleAddressUpdate = async (values) => {
-    console.log("🔍 handleAddressUpdate called with values:", values);
-    console.log("📧 Email being sent:", logInEmail);
-
-    try {
-      // ✅ This one already has .unwrap() which is correct
-      await dispatch(UpdateShippingAddress({ 
-        email: logInEmail, 
-        shippingAddress: values 
-      })).unwrap();
-
-      console.log("✅ Address update dispatched successfully");
-      setIsAddressModalOpen(false);
-      
-      if (showToast) {
-        showToast("Address updated successfully!", 'success');
-      }
-    } catch (error) {
-      console.error("❌ Error in handleAddressUpdate:", error);
-      if (showToast) {
-        showToast(error || "Failed to update address", 'error');
-      }
-    }
-  };
-
 
   // Format time ago
   const formatTimeAgo = (dateString) => {
@@ -401,7 +293,7 @@ const handleLogOut = () => {
             ease: [0.4, 0, 0.2, 1]
           }}
           className="px-6 py-3 cursor-pointer flex items-center space-x-3 group rounded-lg mx-2"
-          onClick={handleEditName}
+          onClick={() => openProfileForm('name')}
         >
           <motion.div 
             className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center transition-all duration-300"
@@ -442,7 +334,7 @@ const handleLogOut = () => {
             ease: [0.4, 0, 0.2, 1]
           }}
           className="px-6 py-3 cursor-pointer flex items-center space-x-3 group rounded-lg mx-2"
-          onClick={handleEditAddress}
+          onClick={() => openProfileForm('address')}
         >
           <motion.div 
             className="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center transition-all duration-300"
@@ -777,8 +669,8 @@ const handleLogOut = () => {
             
             {isLogin === false && !logInEmail ? (
               <div className='loginButtons'>
-                <Button type='default' className='signUp' onClick={() => setSignUpPage(true)}>Sign Up</Button>
-                <Button type='primary' className='logIn' onClick={() => setLoginPage(true)}>
+                <Button type='default' className='signUp' onClick={() => openAccount('signup')}>Sign Up</Button>
+                <Button type='primary' className='logIn' onClick={() => openAccount('login')}>
                   LogIn
                 </Button>
               </div>
@@ -831,181 +723,6 @@ const handleLogOut = () => {
           </div>
         </div>
       </nav>
-
-      {/* Edit Name Modal */}
-      <Modal
-        title={
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
-              <FaEdit className="text-blue-600 text-sm" />
-            </div>
-            <span className="text-lg font-semibold text-gray-800">Edit Name</span>
-          </div>
-        }
-        open={isEditModalOpen}
-        onCancel={() => setIsEditModalOpen(false)}
-        footer={null}
-        className="edit-name-modal"
-        centered
-        styles={{ mask: { backgroundColor: 'rgba(0, 0, 0, 0.6)', backdropFilter: 'blur(4px)' } }}
-      >
-        <Form
-          form={form}
-          layout="vertical"
-          onFinish={handleNameUpdate}
-          className="mt-6"
-        >
-          <Form.Item
-            label={<span className="text-gray-700 font-medium">Display Name</span>}
-            name="name"
-            rules={[
-              { required: true, message: 'Please enter your name' },
-              { min: 2, message: 'Name must be at least 2 characters' },
-              { max: 50, message: 'Name must be less than 50 characters' }
-            ]}
-          >
-            <Input
-              size="large"
-              placeholder="Enter your full name"
-              prefix={<FaUser className="text-gray-400" />}
-              className="rounded-lg"
-            />
-          </Form.Item>
-          
-          <div className="flex justify-end space-x-3 mt-6">
-            <Button 
-              onClick={() => setIsEditModalOpen(false)}
-              className="px-6 py-2 rounded-lg"
-            >
-              Cancel
-            </Button>
-            <Button 
-              type="primary" 
-              htmlType="submit"
-              className="px-6 py-2 rounded-lg"
-              style={{ backgroundColor: '#4B0082', borderColor: '#4B0082' }}
-            >
-              Update Name
-            </Button>
-          </div>
-        </Form>
-      </Modal>
-
-      {/* Edit Address Modal */}
-      <Modal
-        title={
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
-              <FaMapMarkerAlt className="text-green-600 text-sm" />
-            </div>
-            <span className="text-lg font-semibold text-gray-800">Shipping Address</span>
-          </div>
-        }
-        open={isAddressModalOpen}
-        onCancel={() => setIsAddressModalOpen(false)}
-        footer={null}
-        className="edit-address-modal"
-        centered
-        width={600}
-        styles={{ mask: { backgroundColor: 'rgba(0, 0, 0, 0.6)', backdropFilter: 'blur(4px)' } }}
-      >
-        <Form
-          form={addressForm}
-          layout="vertical"
-          onFinish={handleAddressUpdate}
-          className="mt-6"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Form.Item
-              label={<span className="text-gray-700 font-medium">Address Line 1</span>}
-              name="addressLine1"
-              rules={[{ required: true, message: 'Please enter address line 1' }]}
-            >
-              <Input
-                size="large"
-                placeholder="Street address, P.O. box"
-                className="rounded-lg"
-              />
-            </Form.Item>
-
-            <Form.Item
-              label={<span className="text-gray-700 font-medium">Address Line 2</span>}
-              name="addressLine2"
-            >
-              <Input
-                size="large"
-                placeholder="Apartment, suite, etc. (optional)"
-                className="rounded-lg"
-              />
-            </Form.Item>
-
-            <Form.Item
-              label={<span className="text-gray-700 font-medium">City</span>}
-              name="city"
-              rules={[{ required: true, message: 'Please enter city' }]}
-            >
-              <Input
-                size="large"
-                placeholder="Enter city"
-                className="rounded-lg"
-              />
-            </Form.Item>
-
-            <Form.Item
-              label={<span className="text-gray-700 font-medium">State/Province</span>}
-              name="state"
-              rules={[{ required: true, message: 'Please enter state/province' }]}
-            >
-              <Input
-                size="large"
-                placeholder="Enter state or province"
-                className="rounded-lg"
-              />
-            </Form.Item>
-
-            <Form.Item
-              label={<span className="text-gray-700 font-medium">Postal Code</span>}
-              name="postalCode"
-              rules={[{ required: true, message: 'Please enter postal code' }]}
-            >
-              <Input
-                size="large"
-                placeholder="Enter postal code"
-                className="rounded-lg"
-              />
-            </Form.Item>
-
-            <Form.Item
-              label={<span className="text-gray-700 font-medium">Country</span>}
-              name="country"
-              rules={[{ required: true, message: 'Please enter country' }]}
-            >
-              <Input
-                size="large"
-                placeholder="Enter country"
-                className="rounded-lg"
-              />
-            </Form.Item>
-          </div>
-          
-          <div className="flex justify-end space-x-3 mt-6">
-            <Button 
-              onClick={() => setIsAddressModalOpen(false)}
-              className="px-6 py-2 rounded-lg"
-            >
-              Cancel
-            </Button>
-            <Button 
-              type="primary" 
-              htmlType="submit"
-              className="px-6 py-2 rounded-lg"
-              style={{ backgroundColor: '#4B0082', borderColor: '#4B0082' }}
-            >
-              Update Address
-            </Button>
-          </div>
-        </Form>
-      </Modal>
     </div>
   );
 }

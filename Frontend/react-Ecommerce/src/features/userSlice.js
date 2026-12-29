@@ -3,22 +3,6 @@ import axios from 'axios';
 import { apiError } from '../app/apiError';
 import { clearSession, getToken, loadSession, saveSession } from '../app/session';
 
-const userList = [{
-  id: 1,
-  name: "John Doe",
-  email: "john.doe@example.com",
-  password: "user1",
-  image: "https://randomuser.me/api/portraits/men/10.jpg",
-  shippingAddress: {
-    addressLine1: "72 P, Model Town",
-    addressLine2: "Near Central Park",
-    city: "Lahore",
-    state: "Punjab",
-    postalCode: "54700",
-    country: "Pakistan"
-  }
-}];
-
 const savedUser = loadSession();
 
 const initialState = {
@@ -31,22 +15,13 @@ const initialState = {
 };
 
 // Async thunks for API calls
-export const fetchUsers = createAsyncThunk('user/fetchUsers', async (_, { rejectWithValue }) => {
-  try {
-    const response = await axios.get('http://localhost:8080/api/users');
-    return response.data.length === 0 ? userList : response.data;
-  } catch (error) {
-    return rejectWithValue(userList); // Fallback to dummy data on error
-  }
-});
-
 export const login = createAsyncThunk('user/login', async ({ email, password }, { rejectWithValue }) => {
   try {
     const response = await axios.post('http://localhost:8080/api/users/login', { email, password });
     saveSession(response.data.user, response.data.token);
     return response.data;
   } catch (error) {
-    return rejectWithValue(error.response?.data?.message || 'Invalid Email or Password');
+    return rejectWithValue(apiError(error, 'We could not log you in. Try again.'));
   }
 });
 
@@ -73,18 +48,7 @@ export const RegisterUser = createAsyncThunk('user/RegisterUser', async (userDat
     const response = await axios.post('http://localhost:8080/api/users', userData);
     return response.data;
   } catch (error) {
-    return rejectWithValue(error.response?.data?.message || 'Email already exists');
-  }
-});
-
-export const DeleteUser = createAsyncThunk('user/DeleteUser', async (id, { rejectWithValue }) => {
-  try {
-    await axios.delete(`http://localhost:8080/api/users/${id}`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-    });
-    return id;
-  } catch (error) {
-    return rejectWithValue(error.response?.data?.message || 'User not found');
+    return rejectWithValue(apiError(error, 'Your account was not created. Try again.'));
   }
 });
 
@@ -99,130 +63,18 @@ export const UpdateUser = createAsyncThunk('user/UpdateUser', async (userData, {
   }
 });
 
-export const UpdateUserName = createAsyncThunk(
-  'user/UpdateUserName',
-  async ({ email, newName }, { getState, rejectWithValue }) => {
-    try {
-      console.log("🔵 UpdateUserName called with:", { email, newName });
-
-      const state = getState();
-      
-      // Find the user in Redux state to get their ID
-      const user = state.users.users.find(user => user.email === email);
-      if (!user) {
-        throw new Error('User not found in Redux state');
-      }
-      
-      if (!user.id) {
-        throw new Error('User ID not available');
-      }
-
-      console.log("👤 Found user with ID:", user.id);
-
-      const payload = { 
-        name: newName,
-        shippingAddress: user.shippingAddress 
-      };
-      
-      console.log("📤 Sending PATCH request to backend...");
-
-      const response = await axios.patch(
-        `http://localhost:8080/api/users/${user.id}/name-address`,
-        payload,
-        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
-      );
-
-      console.log("✅ API Response:", response.data);
-
-      return { 
-        email, 
-        newName: response.data.name, 
-        shippingAddress: response.data.shippingAddress 
-      };
-    } catch (error) {
-      console.error("❌ UpdateUserName Error:", error);
-      console.error("Error response:", error.response?.data);
-      return rejectWithValue(error.response?.data?.message || 'Update failed');
-    }
-  }
-);
-
-export const UpdateShippingAddress = createAsyncThunk(
-  'user/UpdateShippingAddress',
-  async ({ email, shippingAddress }, { getState, rejectWithValue }) => {
-    try {
-      console.log("🔵 UpdateShippingAddress called with:", { email, shippingAddress });
-
-      const state = getState();
-      
-      // Find the user in Redux state to get their ID
-      const user = state.users.users.find(user => user.email === email);
-      if (!user) {
-        throw new Error('User not found in Redux state');
-      }
-      
-      if (!user.id) {
-        throw new Error('User ID not available');
-      }
-
-      console.log("👤 Found user with ID:", user.id);
-
-      const payload = { 
-        shippingAddress,
-        name: user.name 
-      };
-      
-      console.log("📤 Sending PATCH request to backend...");
-
-      const response = await axios.patch(
-        `http://localhost:8080/api/users/${user.id}/name-address`,
-        payload,
-        { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
-      );
-
-      console.log("✅ API Response:", response.data);
-
-      return { 
-        email, 
-        shippingAddress: response.data.shippingAddress, 
-        newName: response.data.name 
-      };
-    } catch (error) {
-      console.error("❌ UpdateShippingAddress Error:", error);
-      console.error("Error response:", error.response?.data);
-      return rejectWithValue(error.response?.data?.message || 'Update failed');
-    }
-  }
-);
-
-export const UpdateNameAndAddress = createAsyncThunk('user/UpdateNameAndAddress', async ({ email, name, shippingAddress }, { getState, rejectWithValue }) => {
+// Saves the name, the shipping address, or both, for the person who is logged in
+export const saveProfile = createAsyncThunk('user/saveProfile', async (changes, { getState, rejectWithValue }) => {
   try {
-    const state = getState();
-    
-    // Find the user in Redux state to get their ID
-    const user = state.users.users.find(user => user.email === email);
-    if (!user) {
-      throw new Error('User not found in Redux state');
-    }
-    
-    if (!user.id) {
-      throw new Error('User ID not available');
-    }
-
-    const response = await axios.patch(
-      `http://localhost:8080/api/users/${user.id}/name-address`, 
-      { name, shippingAddress }, 
-      { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
-    );
-    
-    return { 
-      email, 
-      name: response.data.name, 
-      shippingAddress: response.data.shippingAddress 
-    };
+    const { users, logInEmail } = getState().users;
+    const id = users.find((user) => user.email === logInEmail)?.id ?? loadSession()?.id;
+    const response = await axios.patch(`http://localhost:8080/api/users/${id}/name-address`, changes, {
+      headers: { Authorization: `Bearer ${getToken()}` }
+    });
+    saveSession(response.data);
+    return response.data;
   } catch (error) {
-    console.error("UpdateNameAndAddress Error:", error);
-    return rejectWithValue(error.response?.data?.message || 'Update failed');
+    return rejectWithValue(apiError(error, 'Your changes were not saved. Try again.'));
   }
 });
 
@@ -244,9 +96,6 @@ const userSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchUsers.fulfilled, (state, action) => {
-        state.users = action.payload;
-      })
       .addCase(login.fulfilled, (state, action) => {
         state.isAuthenticated = true;
         state.logInEmail = action.payload.user.email;
@@ -290,13 +139,6 @@ const userSlice = createSlice({
       .addCase(RegisterUser.rejected, (state, action) => {
         state.error = action.payload;
       })
-      .addCase(DeleteUser.fulfilled, (state, action) => {
-        state.users = state.users.filter(user => user.id !== action.payload);
-        state.error = null;
-      })
-      .addCase(DeleteUser.rejected, (state, action) => {
-        state.error = action.payload;
-      })
       .addCase(UpdateUser.fulfilled, (state, action) => {
         const updatedUser = action.payload;
         const userIndex = state.users.findIndex(user => user.id === updatedUser.id);
@@ -313,60 +155,10 @@ const userSlice = createSlice({
       .addCase(UpdateUser.rejected, (state, action) => {
         state.error = action.payload;
       })
-      .addCase(UpdateUserName.fulfilled, (state, action) => {
-        const { email, newName, shippingAddress } = action.payload;
-        const user = state.users.find(user => user.email === email);
-        if (user) {
-          user.name = newName;
-          user.shippingAddress = shippingAddress; // Also update address to keep in sync
-          if (state.logInEmail === email) {
-            state.logInName = newName;
-          }
-          state.error = null;
-        } else {
-          state.error = 'User not found';
-        }
-      })
-      .addCase(UpdateUserName.rejected, (state, action) => {
-        state.error = action.payload;
-      })
-      .addCase(UpdateShippingAddress.fulfilled, (state, action) => {
-        const { email, shippingAddress, newName } = action.payload;
-        const user = state.users.find(user => user.email === email);
-        if (user) {
-          user.shippingAddress = shippingAddress;
-          user.name = newName; // Also update name to keep in sync
-          if (state.logInEmail === email) {
-            state.logInName = newName;
-          }
-          state.error = null;
-        } else {
-          state.error = 'User not found';
-        }
-      })
-      .addCase(UpdateShippingAddress.rejected, (state, action) => {
-        state.error = action.payload;
-      })
-      .addCase(UpdateNameAndAddress.fulfilled, (state, action) => {
-        const { email, name, shippingAddress } = action.payload;
-        const user = state.users.find(user => user.email === email);
-        if (user) {
-          if (name) {
-            user.name = name;
-            if (state.logInEmail === email) {
-              state.logInName = name;
-            }
-          }
-          if (shippingAddress) {
-            user.shippingAddress = shippingAddress;
-          }
-          state.error = null;
-        } else {
-          state.error = 'User not found';
-        }
-      })
-      .addCase(UpdateNameAndAddress.rejected, (state, action) => {
-        state.error = action.payload;
+      .addCase(saveProfile.fulfilled, (state, action) => {
+        const user = action.payload;
+        state.logInName = user.name;
+        state.users = [...state.users.filter(u => u.id !== user.id), user];
       });
   }
 });
