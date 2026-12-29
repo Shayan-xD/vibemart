@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import { FaCheck, FaMinus, FaPlus } from 'react-icons/fa';
+import { FaCheck } from 'react-icons/fa';
 import { formatPrice } from '../../app/catalog';
 import { addItemToCartWithNotification } from '../../features/cartSlice';
+import Stepper from './Stepper';
 
 export default function BuyBox({ product, seller, onLogin }) {
   const dispatch = useDispatch();
@@ -55,8 +56,6 @@ export default function BuyBox({ product, seller, onLogin }) {
     }
   };
 
-  const stepper = 'flex h-11 w-11 items-center justify-center text-sm hover:enabled:bg-neutral-100 disabled:text-neutral-300';
-
   return (
     <div className="rounded border border-neutral-300 p-5">
       <p className="text-3xl font-medium text-brand">{formatPrice(product.price)}</p>
@@ -68,11 +67,7 @@ export default function BuyBox({ product, seller, onLogin }) {
         <>
           <div className="mt-5 flex items-center justify-between">
             <span id="quantity-label" className="text-sm">Quantity</span>
-            <div role="group" aria-labelledby="quantity-label" className="flex items-center rounded border border-neutral-400">
-              <button type="button" aria-label="One less" disabled={amount <= 1} onClick={() => setQuantity(amount - 1)} className={stepper}><FaMinus /></button>
-              <output aria-live="polite" className="w-10 text-center font-medium">{amount}</output>
-              <button type="button" aria-label="One more" disabled={amount >= stock} onClick={() => setQuantity(amount + 1)} className={stepper}><FaPlus /></button>
-            </div>
+            <Stepper labelledBy="quantity-label" value={amount} max={stock} onChange={setQuantity} />
           </div>
 
           <button

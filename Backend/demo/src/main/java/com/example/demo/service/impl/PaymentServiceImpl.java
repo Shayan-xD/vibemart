@@ -58,7 +58,8 @@ public class PaymentServiceImpl implements PaymentService {
             metadata.put("total_amount", String.valueOf(request.getAmount()));
 
             PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
-                    .setAmount((long) (request.getAmount() * 100))
+                    // Round to whole cents. Cutting off the decimals turned 19.99 into 19.98.
+                    .setAmount(Math.round(request.getAmount() * 100))
                     .setCurrency(request.getCurrency().toLowerCase())
                     .setAutomaticPaymentMethods(
                             PaymentIntentCreateParams.AutomaticPaymentMethods.builder()

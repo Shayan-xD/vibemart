@@ -1,6 +1,7 @@
 //Correctly working for the fetching, adding and deleting
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
+import { apiError } from '../app/apiError';
 
 const initialState = {
   productList: [],
@@ -141,7 +142,7 @@ export const reduceProductQuantity = createAsyncThunk(
       return { productId: numericId.toString(), quantity }; // Return as string for consistency
     } catch (error) {
       console.error('reduceProductQuantity: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to reduce product quantity');
+      return rejectWithValue(apiError(error, 'There is not enough stock left.'));
     }
   }
 );
