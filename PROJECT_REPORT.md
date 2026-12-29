@@ -1,6 +1,6 @@
 # VibeMart: Project Report
 
-Written 2026-12-29 by reading the code. It describes the **working folder on that date**, including local edits that were not committed (see 2.4).
+Written 2026-12-29 by reading the code. It describes the **working folder on that date**, including local edits that were not committed (see 2.4). Later the same day, sections 2.3, 2.4, 3, 7, 8 and 9 were updated after the secrets were moved out of the code.
 
 **How this was checked:** I read the source and ran the two builds. I did **not** start the app, log in, make a payment, or look inside the database. Behaviour described here comes from the code, not from clicking through the app. Things I could not confirm are marked **(not sure)**.
 
@@ -55,7 +55,9 @@ Leftover names from older projects: `EmployeeManagement` in `pom.xml`, `react-jo
 ```
 Backend/demo/
   pom.xml
-  src/main/resources/application.properties   settings and secrets
+  secrets.properties           your secrets, ignored by Git
+  secrets.properties.example   empty template, committed
+  src/main/resources/application.properties   settings, imports the secrets file
   src/main/java/com/example/demo/
     config/       security, CORS, Stripe, Cloudinary
     controller/   REST endpoints
@@ -74,9 +76,10 @@ Frontend/react-Ecommerce/
 
 ### 2.4 Local files that are not in git
 
-- **Uncommitted code edits:** new home page blocks (`WhyUsBlock`, `PolicyStrip`, `UrgencyBanner`) and their images, two deleted home components, small edits to `ProductDetail.js`, `cartSlice.js`, `Order.java`, `UserServiceImpl.java`, and `application.properties`.
-- **`application.properties` now holds a real Stripe test secret key** that is not in git yet. Do not commit it.
-- `VIBEMART - ECOMMERCE WEBSITE/` and its 328 MB `.zip` look like an old copy of the project, and the copy contains secrets too. `Products/` holds image folders. Avoid `git add .` until these are ignored or moved.
+- **Uncommitted code edits:** new home page blocks (`WhyUsBlock`, `PolicyStrip`, `UrgencyBanner`) and their images, two deleted home components, small edits to `ProductDetail.js`, `cartSlice.js`, `Order.java`, and `UserServiceImpl.java`.
+- **`Backend/demo/secrets.properties`** holds your real secrets. Git ignores it. Never commit it.
+- The repository root is now `VIBEMART - ECOMMERCE WEBSITE/`, with one `Backend/` and one `Frontend/`. The old duplicate copy was deleted.
+- One level up, outside Git, are `Products/` (product photos, not used by the code), the project proposal `.docx`, and the old project `.zip`. The zip contains old secrets, so do not share it.
 
 ### 2.5 Where the README and the code disagree
 
@@ -109,7 +112,7 @@ You must create the database yourself. Tables are created at first start (`ddl-a
 
 ### Step 2: Backend config
 
-Edit `Backend/demo/src/main/resources/application.properties`:
+Copy `Backend/demo/secrets.properties.example` to `Backend/demo/secrets.properties` (Git ignores it) and fill in:
 
 | Setting | What to put there |
 |---|---|
@@ -117,10 +120,11 @@ Edit `Backend/demo/src/main/resources/application.properties`:
 | `jwt.secret` | A long random Base64 string, at least 64 bytes once decoded (needed for HS512) |
 | `stripe.secret.key` | Your Stripe **test** secret key |
 | `stripe.webhook.secret` | The value printed by `stripe listen` in step 4 |
+| `cloudinary.cloud-name`, `cloudinary.api-key`, `cloudinary.api-secret` | From your Cloudinary dashboard |
 
-Cloudinary keys are not in this file. They are written directly in `BE/config/CloudinaryConfig.java`.
+`application.properties` imports this file. It is found when the app starts from `Backend/demo`, `Backend` or the repository root, which covers the terminal, IntelliJ and VS Code. If the file is missing, startup should fail with an error naming a missing setting such as `jwt.secret`.
 
-> **Broken right now:** the local `stripe.webhook.secret` has lost the underscore after `whsec`. With that value every webhook should be rejected, so orders never become paid. Replace it with a fresh value.
+> **Do not reuse the old local `stripe.webhook.secret`.** It had lost the underscore after `whsec`, so every webhook should be rejected and orders would never become paid. Use a fresh value.
 
 If MySQL reports "Public Key Retrieval is not allowed", add `&allowPublicKeyRetrieval=true` to the datasource URL (local use only). I did not test whether you need this.
 
@@ -418,7 +422,7 @@ The backend for this is finished (`NotificationController`), and an old commente
 | Browse, filter, search on Products page | Works in code | |
 | Signup and login | Works in code, unsafe | Plain passwords, lost on refresh |
 | Cart | Works in code | Quantity limit bug (13) |
-| **Stripe checkout** | **Mostly done, broken with current local config** | Real integration, but the webhook secret is damaged (section 3) |
+| **Stripe checkout** | **Mostly done** | Real integration. Needs a fresh webhook secret (section 3) |
 | **PayPal** | **Not implemented** | See below |
 | Order history and cancel | Works in code | Wrong totals and "Unknown" badge (11, 12) |
 | Admin products, sellers, orders, analytics | Works in code | Admin login is fake |
@@ -451,7 +455,7 @@ The backend for this is finished (`NotificationController`), and an old commente
 
 ### Critical
 
-1. **Secrets are public on GitHub.** The repository opens without logging in. Commit `48057db` contains the Cloudinary API secret (`CloudinaryConfig.java`) and the database password, JWT secret and Stripe webhook secret (`application.properties`). Deleting them in a new commit is not enough: they stay in history, so they must be replaced. The Stripe secret key in git is only a placeholder.
+1. **Old secrets are public in the Git history.** They are no longer in the current code, but the repository opens without logging in, and commit `48057db` contains the Cloudinary API secret (`CloudinaryConfig.java`) and the database password, JWT secret and Stripe webhook secret (`application.properties`). Moving them out of the code does not remove them from history, so they must be replaced. The Stripe secret key in git is only a placeholder.
 2. **No endpoint is protected.** `SecurityConfig.java:31` allows everything and the token is never checked. Anyone who can reach the API can list all users and addresses, read all orders, delete products, or change someone's password with PUT `/api/users/{id}`.
 3. **Passwords are stored as plain text** (`UserServiceImpl.java:151`, `:167`, `:257`).
 4. **Saving an address at checkout wipes the user's password.** `Cart.js` (lines 220, 415, 726) sends `password: currentUser.password || ''`. The API never returns passwords, so it sends an empty string, and `UserServiceImpl.java:165` only skips `null`. The user is then locked out, and the account accepts an empty password. The Navbar address form uses another endpoint and is safe.
@@ -461,7 +465,7 @@ The backend for this is finished (`NotificationController`), and an old commente
 ### High
 
 7. **Passwords are written to logs**: `UserController.java:114` and `:120`, `UserServiceImpl.java:253`, and the browser console (`LoginForm.js:45`, `userSlice.js:41`).
-8. **The local webhook secret is damaged**, so paid orders stay `pending` (section 3).
+8. **Paid orders stay `pending` without a correct webhook secret.** The old local value was damaged (section 3).
 9. **Stock is taken when an item is added to the cart, not when it is bought.** Abandoned carts and cancelled orders never give it back (`cancelOrder` does not touch stock). Anyone can also call the stock endpoints directly.
 10. **A failed card leaves an extra `pending` order.** The order is created before payment, so each retry makes another one.
 
@@ -495,8 +499,8 @@ Do these in order. Each one is small enough for its own commit.
 **First: stop the leaks**
 
 1. Create new Cloudinary, Stripe webhook, JWT and database secrets, and turn off the old ones.
-2. Move all secrets to environment variables, for example `stripe.secret.key=${STRIPE_SECRET_KEY}`, including the Cloudinary ones. Commit a file with empty example values.
-3. Add the old project copy, its zip and `Products/` to `.gitignore`. Then review and commit your unfinished home page work, without the Stripe key.
+2. **Done:** secrets moved to `Backend/demo/secrets.properties`, which Git ignores. Put the new values from step 1 there.
+3. Review and commit your unfinished home page work. The old project copy is already removed, and the zip and `Products/` are outside the repository.
 4. Decide whether to make the repository private or clean its history. Replacing the secrets matters more.
 
 **Then: protect accounts**
