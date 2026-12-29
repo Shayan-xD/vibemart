@@ -4,6 +4,9 @@ import '../style/Home.css'
 import FeaturedContent from './HomeComponents/FeaturedContent';
 import CategorySection from './HomeComponents/CategorySection';
 import ReviewSection from './HomeComponents/ReviewSection';
+import WhyUsBlock from './HomeComponents/WhyUsBlock';
+import PolicySelector from './HomeComponents/PolicyStrip';
+import UrgencyBanner from './HomeComponents/UrgencyBanner';
 
 function Home() {
   //For Title
@@ -21,8 +24,14 @@ function Home() {
         {/* Featured Content */}
         <FeaturedContent />
 
+        <UrgencyBanner/>
+
         {/* Category Section */}
         <CategorySection />
+
+        <WhyUsBlock/>
+
+        <PolicySelector/>
 
         {/* Review Section */}
         <ReviewSection />
