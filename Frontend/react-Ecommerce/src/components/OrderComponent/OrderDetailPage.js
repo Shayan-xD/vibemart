@@ -63,14 +63,11 @@ export default function OrderDetailPage() {
   };
 
   const items = order.items || [];
-  const taxRate = 0.1; // 10% tax rate, consistent with CartPage
   const subtotal = items.reduce(
     (sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1),
     0
-  ).toFixed(2);
-  const tax = (subtotal * taxRate).toFixed(2);
-  const shipping = parseFloat(subtotal) >= 50 ? 0 : 5.99;
-  const totalAmount = (parseFloat(subtotal) + parseFloat(tax) + shipping).toFixed(2);
+  );
+  const total = Number(order.totalAmount) || 0; // the amount sent to Stripe
 
   return (
     <motion.div
@@ -143,21 +140,15 @@ export default function OrderDetailPage() {
             <div className="space-y-3 mb-6">
               <div className="flex justify-between">
                 <span className="text-gray-600">Subtotal</span>
-                <span>${subtotal}</span>
+                <span>${subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-600">Tax (10%)</span>
-                <span>${tax}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Shipping</span>
-                <span className={parseFloat(subtotal) >= 50 ? "text-green-600" : ""}>
-                  {parseFloat(subtotal) >= 50 ? 'Free' : '$5.99'}
-                </span>
+                <span className="text-gray-600">Tax and shipping</span>
+                <span>${(total - subtotal).toFixed(2)}</span>
               </div>
               <div className="flex justify-between font-bold text-lg pt-2 border-t border-gray-200">
-                <span>Total</span>
-                <span>${totalAmount}</span>
+                <span>{order.paymentInfo?.paid ? 'Total paid' : 'Total'}</span>
+                <span>${total.toFixed(2)}</span>
               </div>
             </div>
 

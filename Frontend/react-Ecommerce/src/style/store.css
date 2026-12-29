@@ -95,6 +95,36 @@ dialog.store::backdrop {
   from { opacity: 0; transform: translateY(12px); }
 }
 
+/* Checkout uses the same window as the forms, see Checkout.js for why it is not a dialog element */
+.checkout-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  display: flex;
+  background: rgb(0 0 0 / 0.5);
+  animation: store-fade 180ms ease-out;
+}
+
+.checkout-panel {
+  width: 100%;
+  overflow-y: auto;
+  background: white;
+  animation: form-modal 180ms ease-out;
+}
+
+.checkout-panel:focus-visible {
+  outline: none;
+}
+
+@media (min-width: 640px) {
+  .checkout-panel {
+    width: 460px;
+    max-height: 90dvh;
+    margin: auto;
+    border-radius: 8px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .store,
   .store *,

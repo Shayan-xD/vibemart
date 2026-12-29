@@ -2,7 +2,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { apiError } from '../app/apiError';
 import { addCartNotification } from './notificationSlice';
-import { reduceProductQuantity } from './productSlice';
+import { increaseProductQuantity, reduceProductQuantity } from './productSlice';
 
 // Base URL for the backend API
 const API_BASE_URL = 'http://localhost:8080/api/carts';
@@ -40,7 +40,7 @@ const normalizeCartItem = (item) => {
 // Async thunk for adding an item to the cart
 export const addItemToCart = createAsyncThunk(
   'cart/addItemToCart',
-  async ({ userEmail, productId, name, price, quantity, image }, { rejectWithValue }) => {
+  async ({ userEmail, productId, name, price, quantity, image, addedAt }, { rejectWithValue }) => {
     try {
       console.log('addItemToCart: Sending request to POST /api/carts/{userEmail}/items', {
         userEmail,
@@ -52,7 +52,7 @@ export const addItemToCart = createAsyncThunk(
         price: ensureNumberPrice(price),
         quantity: Number(quantity),
         image: image || '',
-        addedAt: new Date().toISOString()
+        addedAt: addedAt || new Date().toISOString()
       });
       console.log('addItemToCart: API response', response.data);
       return response.data; // { userEmail, cartItems }
@@ -76,7 +76,7 @@ export const updateItemQuantity = createAsyncThunk(
       return response.data; // { userEmail, cartItems }
     } catch (error) {
       console.error('updateItemQuantity: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to update item quantity');
+      return rejectWithValue(apiError(error, 'The quantity was not changed. Try again.'));
     }
   }
 );
@@ -92,7 +92,7 @@ export const removeItemFromCart = createAsyncThunk(
       return response.data; // { userEmail, cartItems }
     } catch (error) {
       console.error('removeItemFromCart: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to remove item from cart');
+      return rejectWithValue(apiError(error, 'This was not removed. Try again.'));
     }
   }
 );
@@ -257,6 +257,39 @@ export const removeItemFromCartWithNotification = (removeData) => async (dispatc
     );
   }
 };
+
+// The shop's stock leaves out what is in carts, so both change together.
+// More items: take the stock first, and give it back if the cart cannot be changed.
+const takeStockThen = async (dispatch, productId, quantity, changeCart) => {
+  await dispatch(reduceProductQuantity({ productId, quantity })).unwrap();
+  try {
+    await dispatch(changeCart).unwrap();
+  } catch (error) {
+    await dispatch(increaseProductQuantity({ productId, quantity }));
+    throw error;
+  }
+};
+
+export const setCartItemQuantity = ({ userEmail, item, quantity }) => async (dispatch) => {
+  const { productId } = item;
+  const change = quantity - item.quantity;
+  const update = updateItemQuantity({ userEmail, productId, quantity });
+  if (change > 0) {
+    await takeStockThen(dispatch, productId, change, update);
+  } else if (change < 0) {
+    await dispatch(update).unwrap();
+    await dispatch(increaseProductQuantity({ productId, quantity: -change }));
+  }
+};
+
+export const removeCartItem = ({ userEmail, item }) => async (dispatch) => {
+  await dispatch(removeItemFromCart({ userEmail, productId: item.productId })).unwrap();
+  await dispatch(increaseProductQuantity({ productId: item.productId, quantity: item.quantity }));
+};
+
+// Undo for removeCartItem
+export const restoreCartItem = ({ userEmail, item }) => (dispatch) =>
+  takeStockThen(dispatch, item.productId, item.quantity, addItemToCart({ ...item, userEmail }));
 
 const cartSlice = createSlice({
   name: 'cart',

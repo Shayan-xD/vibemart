@@ -52,17 +52,6 @@ export const RegisterUser = createAsyncThunk('user/RegisterUser', async (userDat
   }
 });
 
-export const UpdateUser = createAsyncThunk('user/UpdateUser', async (userData, { rejectWithValue }) => {
-  try {
-    const response = await axios.put(`http://localhost:8080/api/users/${userData.id}`, userData, {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-    });
-    return response.data;
-  } catch (error) {
-    return rejectWithValue(error.response?.data?.message || 'User not found');
-  }
-});
-
 // Saves the name, the shipping address, or both, for the person who is logged in
 export const saveProfile = createAsyncThunk('user/saveProfile', async (changes, { getState, rejectWithValue }) => {
   try {
@@ -137,22 +126,6 @@ const userSlice = createSlice({
         state.error = null;
       })
       .addCase(RegisterUser.rejected, (state, action) => {
-        state.error = action.payload;
-      })
-      .addCase(UpdateUser.fulfilled, (state, action) => {
-        const updatedUser = action.payload;
-        const userIndex = state.users.findIndex(user => user.id === updatedUser.id);
-        if (userIndex !== -1) {
-          state.users[userIndex] = updatedUser;
-        } else {
-          state.users.push(updatedUser);
-        }
-        if (state.logInEmail === updatedUser.email) {
-          state.logInName = updatedUser.name;
-        }
-        state.error = null;
-      })
-      .addCase(UpdateUser.rejected, (state, action) => {
         state.error = action.payload;
       })
       .addCase(saveProfile.fulfilled, (state, action) => {
