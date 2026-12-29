@@ -1,4 +1,3 @@
-import { Button } from "flowbite-react";
 
 const products = [
   {
@@ -13,7 +12,7 @@ const products = [
   {
     id: 2,
     name: "Men's Winter Collection",
-    image: "https://images.pexels.com/photos/1183266/pexels-photo-1183266.jpeg",
+    image: "boy-in-hoodie.jpeg",
     price: "$89.99",
     badge: "New Season",
     category: "Clothing/Men",
@@ -22,7 +21,7 @@ const products = [
   {
     id: 3,
     name: "Smart LED TV 55\"",
-    image: "https://images.pexels.com/photos/6976094/pexels-photo-6976094.jpeg",
+    image: "tv.jpeg",
     price: "$699.99",
     badge: "Electronics",
     category: "Electronics",
@@ -31,7 +30,7 @@ const products = [
   {
     id: 4,
     name: "Modern Sofa Set",
-    image: "https://images.pexels.com/photos/1571460/pexels-photo-1571460.jpeg",
+    image: "sofa.jpeg",
     price: "$1,299.99",
     badge: "Furniture",
     category: "Home/Furniture",
@@ -40,7 +39,7 @@ const products = [
   {
     id: 5,
     name: "Women's Sports Collection",
-    image: "https://images.pexels.com/photos/2294354/pexels-photo-2294354.jpeg",
+    image: "woman-sports.jpeg",
     price: "$79.99",
     badge: "Sports",
     category: "Sports/Wearables",
@@ -49,7 +48,7 @@ const products = [
   {
     id: 6,
     name: "Gaming Headset Pro",
-    image: "https://images.pexels.com/photos/205926/pexels-photo-205926.jpeg",
+    image: "gaming-headset.jpeg",
     price: "$129.99",
     badge: "Gaming",
     category: "Gaming/Headsets",
@@ -58,7 +57,7 @@ const products = [
   {
     id: 7,
     name: "Smart Watch Series X",
-    image: "https://images.pexels.com/photos/437037/pexels-photo-437037.jpeg",
+    image: "smart-watch.jpeg",
     price: "$299.99",
     badge: "Wearables",
     category: "Electronics/Wearables",
@@ -67,7 +66,7 @@ const products = [
   {
     id: 8,
     name: "Kids Fashion Set",
-    image: "https://images.pexels.com/photos/5559985/pexels-photo-5559985.jpeg",
+    image: "kids-wear.jpeg",
     price: "$49.99",
     badge: "Kids",
     category: "Clothing/Kids",
@@ -76,7 +75,7 @@ const products = [
   {
     id: 9,
     name: "Premium Kitchen Set",
-    image: "https://images.pexels.com/photos/6996091/pexels-photo-6996091.jpeg",
+    image: "decoration.jpeg",
     price: "$899.99",
     badge: "Kitchen",
     category: "Home/Kitchen",
