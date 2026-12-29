@@ -11,7 +11,8 @@ const initialState = {
   cartItemList: [],
   taxRate: 0.08,
   status: 'idle',
-  error: null
+  error: null,
+  countHeld: false // the cart icon keeps its old number until the flying photo lands
 };
 
 // Helper function to ensure price is a number
@@ -297,6 +298,9 @@ const cartSlice = createSlice({
   reducers: {
     setTaxRate: (state, action) => {
       state.taxRate = action.payload;
+    },
+    holdCartCount: (state, action) => {
+      state.countHeld = action.payload;
     }
   },
   extraReducers: (builder) => {
@@ -446,6 +450,6 @@ const cartSlice = createSlice({
   }
 });
 
-export const { setTaxRate } = cartSlice.actions;
+export const { setTaxRate, holdCartCount } = cartSlice.actions;
 
 export default cartSlice.reducer;

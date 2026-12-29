@@ -126,7 +126,12 @@ function Navbar({ openAccount, isLogin, showToast }) {
   // Get current user's cart
   const currentCart = cartItemList.find(cart => cart.userEmail === logInEmail);
   const cartItems = currentCart ? currentCart.cart : [];
-  const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
+  const latestCartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
+  const cartCountHeld = useSelector(state => state.cart.countHeld);
+  const [cartCount, setCartCount] = useState(latestCartCount);
+  useEffect(() => {
+    if (!cartCountHeld) setCartCount(latestCartCount);
+  }, [cartCountHeld, latestCartCount]);
 
   const [emailToShow, setEmailToShow] = useState(null);
   const [prevCartCount, setPrevCartCount] = useState(0);
@@ -552,6 +557,7 @@ const handleLogOut = () => {
                 >
                   <div style={{ position: 'relative', display: 'inline-block' }}>
                     <FaShoppingCart
+                      data-cart-icon
                       className="icon"
                       fontSize={25}
                       onClick={handleCartClick}

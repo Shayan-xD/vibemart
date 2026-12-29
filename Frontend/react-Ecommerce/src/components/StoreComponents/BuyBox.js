@@ -3,7 +3,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { FaCheck } from 'react-icons/fa';
 import { formatPrice } from '../../app/catalog';
-import { addItemToCartWithNotification } from '../../features/cartSlice';
+import { flyToCart } from '../../app/flyToCart';
+import { addItemToCartWithNotification, holdCartCount } from '../../features/cartSlice';
 import Stepper from './Stepper';
 
 export default function BuyBox({ product, seller, onLogin }) {
@@ -26,7 +27,8 @@ export default function BuyBox({ product, seller, onLogin }) {
     return () => clearTimeout(timer);
   }, [state]);
 
-  const addToCart = async () => {
+  const addToCart = async (event) => {
+    const button = event.currentTarget;
     if (busy.current) return;
     setError('');
     setNeedsLogin(!isAuthenticated);
@@ -34,6 +36,7 @@ export default function BuyBox({ product, seller, onLogin }) {
 
     busy.current = true;
     setState('adding');
+    dispatch(holdCartCount(true));
     try {
       await dispatch(
         addItemToCartWithNotification({
@@ -48,10 +51,12 @@ export default function BuyBox({ product, seller, onLogin }) {
       setState('added');
       setEverAdded(true);
       setQuantity(1);
+      await flyToCart(button); // only after the server has saved it
     } catch (reason) {
       setState('idle');
       setError(reason?.message || reason || 'This was not added to your cart. Try again.');
     } finally {
+      dispatch(holdCartCount(false));
       busy.current = false;
     }
   };
