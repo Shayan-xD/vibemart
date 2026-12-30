@@ -5,7 +5,9 @@ import com.example.demo.dto.CartItemDTO;
 import com.example.demo.model.Cart;
 import com.example.demo.model.CartItem;
 import com.example.demo.repository.CartRepository;
+import com.example.demo.repository.ProductRepository;
 import com.example.demo.service.CartService;
+import com.example.demo.service.OrderTotals;
 import org.springframework.stereotype.Service;
 
 import jakarta.transaction.Transactional;
@@ -18,9 +20,11 @@ import java.util.stream.Collectors;
 public class CartServiceImpl implements CartService {
 
     private final CartRepository cartRepository;
+    private final ProductRepository productRepository;
 
-    public CartServiceImpl(CartRepository cartRepository) {
+    public CartServiceImpl(CartRepository cartRepository, ProductRepository productRepository) {
         this.cartRepository = cartRepository;
+        this.productRepository = productRepository;
     }
 
     @Override
@@ -114,7 +118,10 @@ public class CartServiceImpl implements CartService {
             CartItemDTO dto = new CartItemDTO();
             dto.setProductId(item.getProductId());
             dto.setName(item.getName());
-            dto.setPrice(item.getPrice());
+            // Today's price, because that is what the order will cost
+            dto.setPrice(productRepository.findById(item.getProductId())
+                    .map(product -> OrderTotals.price(product.getPrice()).doubleValue())
+                    .orElse(item.getPrice()));
             dto.setQuantity(item.getQuantity());
             dto.setImage(item.getImage());
             dto.setAddedAt(item.getAddedAt());

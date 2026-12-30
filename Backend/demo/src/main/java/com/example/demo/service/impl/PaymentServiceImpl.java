@@ -1,260 +1,196 @@
 package com.example.demo.service.impl;
 
-import com.example.demo.dto.PaymentRequestDTO;
 import com.example.demo.dto.PaymentResponseDTO;
 import com.example.demo.model.Order;
+import com.example.demo.model.PaymentInfo;
 import com.example.demo.repository.OrderRepository;
-import com.example.demo.service.OrderService;
 import com.example.demo.service.PaymentService;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
+import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.PaymentIntentCreateParams;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
 
 @Service
 public class PaymentServiceImpl implements PaymentService {
-    private final OrderService orderService;
+    private static final Logger logger = LoggerFactory.getLogger(PaymentServiceImpl.class);
+
     private final OrderRepository orderRepository;
 
     @Value("${stripe.webhook.secret}")
     private String webhookSecret;
 
-    public PaymentServiceImpl(OrderService orderService, OrderRepository orderRepository) {
-        this.orderService = orderService;
+    public PaymentServiceImpl(OrderRepository orderRepository) {
         this.orderRepository = orderRepository;
     }
 
     @Override
     @Transactional
-    public PaymentResponseDTO createPaymentIntent(PaymentRequestDTO request) {
+    public PaymentResponseDTO startPayment(String userEmail, String orderId) {
+        Order order = orderRepository.findForUpdate(orderId)
+                .filter(found -> found.getUserEmail().equalsIgnoreCase(userEmail))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "We could not find this order."));
         try {
-            System.out.println("Creating PaymentIntent for orderId: " + request.getOrderId() + ", amount: " + request.getAmount() + ", currency: " + request.getCurrency());
-
-            Order order = orderRepository.findById(request.getOrderId())
-                    .orElseThrow(() -> {
-                        System.out.println("Order not found for ID: " + request.getOrderId());
-                        return new IllegalArgumentException("Order not found: " + request.getOrderId());
-                    });
-
-            // Ensure PaymentInfo is initialized
-            if (order.getPaymentInfo() == null) {
-                System.out.println("PaymentInfo is null for orderId: " + request.getOrderId() + ", initializing");
-                order.setPaymentInfo(new com.example.demo.model.PaymentInfo(null, false));
-                order.getPaymentInfo().setMethod("Stripe");
+            PaymentIntent intent = currentIntent(order);
+            if (intent != null && "succeeded".equals(intent.getStatus()) && order.isCancellable()) {
+                markPaid(order, intent); // Stripe has the money, but its message never arrived
             }
-
-            Map<String, String> metadata = new HashMap<>();
-            metadata.put("order_id", request.getOrderId());
-            metadata.put("user_email", order.getUserEmail());
-            metadata.put("total_amount", String.valueOf(request.getAmount()));
-
-            PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
-                    // Round to whole cents. Cutting off the decimals turned 19.99 into 19.98.
-                    .setAmount(Math.round(request.getAmount() * 100))
-                    .setCurrency(request.getCurrency().toLowerCase())
-                    .setAutomaticPaymentMethods(
-                            PaymentIntentCreateParams.AutomaticPaymentMethods.builder()
-                                    .setEnabled(true)
-                                    .build()
-                    )
-                    .putAllMetadata(metadata)
-                    .build();
-
-            PaymentIntent paymentIntent = PaymentIntent.create(params);
-
-            // Save PaymentIntent ID to order
-            order.getPaymentInfo().setPaymentIntentId(paymentIntent.getId());
-            Order savedOrder = orderRepository.save(order);
-
-            System.out.println("PaymentIntent created successfully - OrderId: " + request.getOrderId() + ", PaymentIntentId: " + paymentIntent.getId() + ", Status: " + paymentIntent.getStatus());
-
-            return new PaymentResponseDTO(paymentIntent.getClientSecret(), request.getOrderId());
+            if (isPaid(order)) {
+                return new PaymentResponseDTO(null, orderId);
+            }
+            if (!order.isPayable()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This order can no longer be paid. Use Buy again to order the items.");
+            }
+            if (intent != null && List.of("processing", "succeeded").contains(intent.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "A payment for this order is still being checked. Wait a few minutes before you try again.");
+            }
+            if (intent != null && !matches(order, intent)) {
+                if (!"canceled".equals(intent.getStatus())) intent.cancel();
+                intent = null;
+            }
+            if (intent == null || "canceled".equals(intent.getStatus())) {
+                intent = createIntent(order);
+            }
+            return new PaymentResponseDTO(intent.getClientSecret(), orderId);
         } catch (StripeException e) {
-            System.out.println("Stripe error while creating PaymentIntent for orderId: " + request.getOrderId() + ". Error: " + e.getMessage());
-            throw new RuntimeException("Failed to create PaymentIntent: " + e.getMessage(), e);
-        } catch (Exception e) {
-            System.out.println("Unexpected error while creating PaymentIntent for orderId: " + request.getOrderId() + ". Error: " + e.getMessage());
-            throw new RuntimeException("Failed to create PaymentIntent: " + e.getMessage(), e);
+            throw stripeProblem(orderId, e);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void closePayment(Order order) {
+        try {
+            PaymentIntent intent = currentIntent(order);
+            if (intent == null || "canceled".equals(intent.getStatus())) return;
+            if ("succeeded".equals(intent.getStatus())) {
+                if (!markPaid(order, intent)) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "This order has a payment that needs checking, so it was not cancelled.");
+                }
+            } else if ("processing".equals(intent.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "A payment for this order is still being checked. Try again in a few minutes.");
+            } else {
+                intent.cancel();
+            }
+        } catch (StripeException e) {
+            throw stripeProblem(order.getOrderId(), e);
         }
     }
 
     @Override
     @Transactional
     public void handleWebhook(String payload, String sigHeader) {
-        System.out.println("=== WEBHOOK RECEIVED ===");
-        System.out.println("Payload length: " + payload.length());
-        System.out.println("Signature present: " + (sigHeader != null));
-
-        // Print first 200 chars of payload to see what's coming
-        System.out.println("Payload preview: " + (payload.length() > 200 ? payload.substring(0, 200) + "..." : payload));
-
+        Event event;
         try {
-            Event event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
-            System.out.println("Webhook event verified - Type: " + event.getType() + ", ID: " + event.getId());
-
-            // Debug line to see the raw event data
-            System.out.println("Event data object type: " + event.getData().getObject().getClass().getSimpleName());
-
-            switch (event.getType()) {
-                case "payment_intent.succeeded":
-                    System.out.println("Processing payment_intent.succeeded event");
-                    handlePaymentSucceeded(event);
-                    break;
-                case "payment_intent.payment_failed":
-                    System.out.println("Processing payment_intent.payment_failed event");
-                    handlePaymentFailed(event);
-                    break;
-                case "payment_intent.requires_action":
-                    System.out.println("Processing payment_intent.requires_action event");
-                    handlePaymentRequiresAction(event);
-                    break;
-                default:
-                    System.out.println("Unhandled webhook event type: " + event.getType());
-            }
+            event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
         } catch (SignatureVerificationException e) {
-            System.out.println("Webhook signature verification failed: " + e.getMessage());
-            throw new RuntimeException("Webhook signature verification failed", e);
-        } catch (Exception e) {
-            System.out.println("Webhook handling failed: " + e.getMessage());
-            e.printStackTrace(); // This will show the full stack trace
-            throw new RuntimeException("Webhook handling failed: " + e.getMessage(), e);
+            throw new IllegalArgumentException("Webhook signature verification failed", e);
+        }
+        if (!(event.getData().getObject() instanceof PaymentIntent intent)) {
+            return;
+        }
+        String orderId = intent.getMetadata().get("order_id");
+        Order order = orderId == null ? null : orderRepository.findForUpdate(orderId).orElse(null);
+        if (order == null) {
+            logger.warn("Stripe event {} ({}) has no matching order", event.getId(), event.getType());
+            return;
+        }
+        switch (event.getType()) {
+            case "payment_intent.succeeded" -> markPaid(order, intent);
+            case "payment_intent.payment_failed" -> markUnpaid(order, intent, "failed");
+            case "payment_intent.requires_action" -> markUnpaid(order, intent, "requires_action");
+            default -> logger.info("Stripe event type {} is not used", event.getType());
         }
     }
 
-    private void handlePaymentSucceeded(Event event) {
-        System.out.println("=== STARTING PAYMENT SUCCEEDED HANDLER ===");
+    // The only place that marks an order paid. Safe to repeat, and never moves an order backwards.
+    private boolean markPaid(Order order, PaymentIntent intent) {
+        if (isPaid(order)) return true;
+        Long received = intent.getAmountReceived();
+        if (!matches(order, intent) || received == null || received != cents(order)) {
+            logger.error("Order {} NOT marked paid: payment {} received {} {}, the order costs {} {}. Check it in Stripe.",
+                    order.getOrderId(), intent.getId(), received, intent.getCurrency(), cents(order), order.getCurrency());
+            return false;
+        }
+        boolean wasOpen = order.isCancellable();
+        PaymentInfo info = paymentInfo(order);
+        info.setPaymentIntentId(intent.getId());
+        info.setPaid(true);
+        if (wasOpen) {
+            order.setStatus("confirmed");
+        } else {
+            logger.error("Order {} was paid while its status is {}. It may need a refund in Stripe.", order.getOrderId(), order.getStatus());
+        }
+        save(order);
+        return true;
+    }
 
-        try {
-            // Use the raw data approach instead of getDataObjectDeserializer
-            PaymentIntent paymentIntent = (PaymentIntent) event.getData().getObject();
-
-            if (paymentIntent == null) {
-                System.out.println("ERROR: PaymentIntent is null in event data");
-                throw new IllegalStateException("PaymentIntent not found in event");
-            }
-
-            String orderId = paymentIntent.getMetadata().get("order_id");
-            System.out.println("Extracted orderId from metadata: " + orderId);
-
-            if (orderId == null) {
-                System.out.println("ERROR: No order_id found in PaymentIntent metadata!");
-                System.out.println("Available metadata keys: " + paymentIntent.getMetadata().keySet());
-                throw new IllegalStateException("No order_id found in PaymentIntent metadata");
-            }
-
-            System.out.println("Processing payment success - OrderId: " + orderId + ", PaymentIntentId: " + paymentIntent.getId() + ", Amount: " + paymentIntent.getAmount());
-
-            Order order = orderRepository.findById(orderId)
-                    .orElseThrow(() -> {
-                        System.out.println("ERROR: Order not found for ID: " + orderId);
-                        return new IllegalArgumentException("Order not found: " + orderId);
-                    });
-
-            System.out.println("Found order. Current status: " + order.getStatus() + ", Paid: " + (order.getPaymentInfo() != null ? order.getPaymentInfo().isPaid() : "null"));
-
-            // Update payment info
-            if (order.getPaymentInfo() == null) {
-                System.out.println("Creating new PaymentInfo for order");
-                order.setPaymentInfo(new com.example.demo.model.PaymentInfo());
-            }
-
-            order.getPaymentInfo().setPaymentIntentId(paymentIntent.getId());
-            order.getPaymentInfo().setPaid(true);
-            order.getPaymentInfo().setMethod("Stripe");
-
-            // Update order status to confirm
-            if (!"confirmed".equals(order.getStatus())) {
-                System.out.println("Updating order status from '" + order.getStatus() + "' to 'confirmed'");
-                order.setStatus("confirmed");
-            }
-
-            order.setUpdatedAt(LocalDateTime.now());
-            Order savedOrder = orderRepository.save(order);
-
-            System.out.println("SUCCESS: Order updated - Paid: " + savedOrder.getPaymentInfo().isPaid() + ", Status: " + savedOrder.getStatus());
-            System.out.println("PaymentIntentId: " + savedOrder.getPaymentInfo().getPaymentIntentId());
-
-        } catch (Exception e) {
-            System.out.println("ERROR in handlePaymentSucceeded: " + e.getMessage());
-            e.printStackTrace();
-            throw e;
+    private void markUnpaid(Order order, PaymentIntent intent, String status) {
+        boolean current = intent.getId().equals(paymentInfo(order).getPaymentIntentId());
+        if (current && order.isCancellable()) {
+            order.setStatus(status);
+            save(order);
         }
     }
 
-    private void handlePaymentFailed(Event event) {
-        try {
-            PaymentIntent paymentIntent = (PaymentIntent) event.getData().getObject();
-
-            if (paymentIntent == null) {
-                throw new IllegalStateException("PaymentIntent not found in event");
-            }
-
-            String orderId = paymentIntent.getMetadata().get("order_id");
-            if (orderId == null) {
-                System.out.println("No order_id found in PaymentIntent metadata for payment failure");
-                return;
-            }
-
-            System.out.println("Processing payment failure - OrderId: " + orderId + ", PaymentIntentId: " + paymentIntent.getId());
-
-            // Update order directly in repository for immediate consistency
-            Order order = orderRepository.findById(orderId).orElse(null);
-            if (order != null) {
-                order.setStatus("failed");
-                order.setUpdatedAt(LocalDateTime.now());
-                orderRepository.save(order);
-                System.out.println("Order status updated to 'failed' for orderId: " + orderId);
-            } else {
-                System.out.println("Order not found for failed payment: " + orderId);
-            }
-
-        } catch (Exception e) {
-            System.out.println("Error handling payment failure: " + e.getMessage());
-            e.printStackTrace();
-            throw e;
-        }
+    private void save(Order order) {
+        order.setUpdatedAt(LocalDateTime.now());
+        orderRepository.save(order);
+        logger.info("Order {} is now {}, paid: {}", order.getOrderId(), order.getStatus(), isPaid(order));
     }
 
-    private void handlePaymentRequiresAction(Event event) {
-        try {
-            PaymentIntent paymentIntent = (PaymentIntent) event.getData().getObject();
+    private PaymentIntent currentIntent(Order order) throws StripeException {
+        String id = paymentInfo(order).getPaymentIntentId();
+        return id == null ? null : PaymentIntent.retrieve(id);
+    }
 
-            if (paymentIntent == null) {
-                throw new IllegalStateException("PaymentIntent not found in event");
-            }
+    private PaymentIntent createIntent(Order order) throws StripeException {
+        PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
+                .setAmount(cents(order))
+                .setCurrency(order.getCurrency().toLowerCase())
+                .setAutomaticPaymentMethods(PaymentIntentCreateParams.AutomaticPaymentMethods.builder().setEnabled(true).build())
+                .putMetadata("order_id", order.getOrderId())
+                .putMetadata("user_email", order.getUserEmail())
+                .build();
+        // The same key gives the same payment back, so a repeated request cannot start a second one
+        String key = "order-" + order.getOrderId() + "-after-" + paymentInfo(order).getPaymentIntentId();
+        PaymentIntent intent = PaymentIntent.create(params, RequestOptions.builder().setIdempotencyKey(key).build());
+        paymentInfo(order).setPaymentIntentId(intent.getId());
+        orderRepository.save(order);
+        return intent;
+    }
 
-            String orderId = paymentIntent.getMetadata().get("order_id");
-            if (orderId == null) {
-                System.out.println("No order_id found in PaymentIntent metadata for requires_action");
-                return;
-            }
+    private static PaymentInfo paymentInfo(Order order) {
+        if (order.getPaymentInfo() == null) order.setPaymentInfo(new PaymentInfo(null, false));
+        return order.getPaymentInfo();
+    }
 
-            System.out.println("Processing payment requires action - OrderId: " + orderId + ", PaymentIntentId: " + paymentIntent.getId());
+    private static boolean isPaid(Order order) {
+        return paymentInfo(order).isPaid();
+    }
 
-            // Update order directly in repository for immediate consistency
-            Order order = orderRepository.findById(orderId).orElse(null);
-            if (order != null) {
-                order.setStatus("requires_action");
-                order.setUpdatedAt(LocalDateTime.now());
-                orderRepository.save(order);
-                System.out.println("Order status updated to 'requires_action' for orderId: " + orderId);
-            } else {
-                System.out.println("Order not found for requires_action payment: " + orderId);
-            }
+    private static boolean matches(Order order, PaymentIntent intent) {
+        return intent.getAmount() == cents(order) && order.getCurrency().equalsIgnoreCase(intent.getCurrency());
+    }
 
-        } catch (Exception e) {
-            System.out.println("Error handling payment requires action: " + e.getMessage());
-            e.printStackTrace();
-            throw e;
-        }
+    private static long cents(Order order) {
+        return Math.round(order.getTotalAmount() * 100);
+    }
+
+    private static ResponseStatusException stripeProblem(String orderId, StripeException e) {
+        logger.error("Stripe request failed for order {}: {} {}", orderId, e.getClass().getSimpleName(), e.getCode());
+        return new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Stripe did not answer. Try again.");
     }
 }

@@ -3,8 +3,11 @@ package com.example.demo.controller;
 import com.example.demo.dto.OrderDTO;
 import com.example.demo.dto.OrderResponseDTO;
 import com.example.demo.service.OrderService;
+import com.example.demo.service.TokenService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -12,44 +15,54 @@ import java.util.List;
 @RequestMapping("/api/orders")
 public class OrderController {
     private final OrderService orderService;
+    private final TokenService tokenService;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, TokenService tokenService) {
         this.orderService = orderService;
+        this.tokenService = tokenService;
     }
 
     @PostMapping
-    public ResponseEntity<OrderResponseDTO> placeOrder(@RequestBody OrderDTO orderDTO) {
-        OrderResponseDTO order = orderService.placeOrder(orderDTO);
-        return ResponseEntity.ok(order);
+    public ResponseEntity<OrderResponseDTO> placeOrder(@RequestBody OrderDTO orderDTO,
+                                                       @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return ResponseEntity.ok(orderService.placeOrder(shopper(authorization), orderDTO));
     }
 
-    @PutMapping("/{orderId}")
-    public ResponseEntity<OrderResponseDTO> editOrder(@PathVariable String orderId, @RequestBody OrderDTO orderDTO) {
-        OrderResponseDTO updatedOrder = orderService.editOrder(orderId, orderDTO);
-        return ResponseEntity.ok(updatedOrder);
+    @GetMapping("/{orderId}")
+    public ResponseEntity<OrderResponseDTO> getOrder(@PathVariable String orderId,
+                                                     @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return ResponseEntity.ok(orderService.getOrder(shopper(authorization), orderId));
     }
 
+    @DeleteMapping("/{orderId}")
+    public ResponseEntity<OrderResponseDTO> cancelOrder(@PathVariable String orderId,
+                                                        @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return ResponseEntity.ok(orderService.cancelOrder(shopper(authorization), orderId));
+    }
+
+    @GetMapping("/user/{userEmail}")
+    public ResponseEntity<List<OrderResponseDTO>> getOrdersByUser(@PathVariable String userEmail,
+                                                                  @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (!shopper(authorization).equalsIgnoreCase(userEmail)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only see your own orders.");
+        }
+        return ResponseEntity.ok(orderService.getOrdersByUserEmail(userEmail));
+    }
+
+    // The two admin requests below have no login check yet, because the admin screen has no login on the server
     @PatchMapping("/{orderId}/status")
     public ResponseEntity<OrderResponseDTO> updateOrderStatus(@PathVariable String orderId, @RequestParam String status) {
         OrderResponseDTO updatedOrder = orderService.updateOrderStatus(orderId, status);
         return ResponseEntity.ok(updatedOrder);
     }
 
-    @DeleteMapping("/{orderId}")
-    public ResponseEntity<OrderResponseDTO> cancelOrder(@PathVariable String orderId) {
-        OrderResponseDTO cancelledOrder = orderService.cancelOrder(orderId);
-        return ResponseEntity.ok(cancelledOrder);
-    }
-
-    @GetMapping("/user/{userEmail}")
-    public ResponseEntity<List<OrderResponseDTO>> getOrdersByUser(@PathVariable String userEmail) {
-        List<OrderResponseDTO> orders = orderService.getOrdersByUserEmail(userEmail);
-        return ResponseEntity.ok(orders);
-    }
-
     @GetMapping("/getAllOrders")
-    public ResponseEntity<List<OrderResponseDTO>> getAllOrders(){
+    public ResponseEntity<List<OrderResponseDTO>> getAllOrders() {
         List<OrderResponseDTO> orders = orderService.getAllOrders();
         return ResponseEntity.ok(orders);
+    }
+
+    private String shopper(String authorization) {
+        return tokenService.requireUser(authorization).getEmail();
     }
 }

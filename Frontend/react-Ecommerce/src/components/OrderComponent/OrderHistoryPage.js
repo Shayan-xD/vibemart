@@ -1,180 +1,173 @@
-import { useEffect, useMemo } from "react";
-import { useSelector, useDispatch } from "react-redux";
-import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Button, Card, Badge, Spinner } from "flowbite-react";
-import { HiShoppingBag, HiHome } from "react-icons/hi";
-import { fetchOrdersByUser, cancelOrderWithNotification } from '../../features/orderSlice';
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { Link, useSearchParams } from 'react-router-dom';
+import { FaSearch } from 'react-icons/fa';
+import { formatPrice, photo } from '../../app/catalog';
+import { FILTERS, formatDate, inFilter, isFinished, isPaid, matchesSearch, orderNumber, statusColor, statusLabel } from '../../app/orders';
+import { usePolling } from '../../app/usePolling';
+import { fetchOrdersByUser } from '../../features/orderSlice';
+import { TextButton } from '../forms/Fields';
+import { mainButton, outlineButton, useOrderActions } from './useOrderActions';
+import '../../style/store.css';
 
-export default function OrderHistoryPage() {
-  const navigate = useNavigate();
-  const dispatch = useDispatch();
-  const userEmail = useSelector((state) => state.users?.logInEmail);
-  const allOrders = useSelector((state) => state.orders.orders);
-  const orders = useMemo(
-    () => allOrders.filter(order => order.userEmail === userEmail),
-    [allOrders, userEmail]
+const SHOWN_ITEMS = 3;
+
+function Message({ title, text, children }) {
+  return (
+    <div className="store-fade py-14 text-center sm:py-20">
+      <h2 className="text-xl font-medium">{title}</h2>
+      <p className="mx-auto mt-2 max-w-md text-neutral-700">{text}</p>
+      <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">{children}</div>
+    </div>
   );
-  const isAuthenticated = useSelector((state) => state.users?.isAuthenticated);
-  const isLoading = useSelector((state) => state.orders?.loading);
-  const error = useSelector((state) => state.orders?.error);
+}
 
-  useEffect(()=>{
-    window.scrollTo(0,0);
-  },[])
+function OrderCard({ order, actions }) {
+  const url = `/orders/${order.orderId}`;
+  const items = order.items || [];
+  const hidden = items.length - SHOWN_ITEMS;
+  const number = orderNumber(order.orderId);
+  return (
+    <li className="store-fade overflow-hidden rounded border border-neutral-300">
+      <dl className="grid grid-cols-2 gap-x-10 gap-y-2 border-b border-neutral-300 bg-neutral-50 px-4 py-3 text-sm sm:flex sm:px-6">
+        <div><dt className="text-neutral-600">Order placed</dt><dd className="mt-0.5">{formatDate(order.createdAt)}</dd></div>
+        <div><dt className="text-neutral-600">Total</dt><dd className="mt-0.5">{formatPrice(order.totalAmount)}</dd></div>
+        <div className="col-span-2 flex gap-2 sm:ml-auto sm:block sm:text-right"><dt className="text-neutral-600">Order number</dt><dd className="sm:mt-0.5">{number}</dd></div>
+      </dl>
+      <div className="gap-8 px-4 py-5 sm:px-6 md:grid md:grid-cols-[minmax(0,1fr)_190px]">
+        <div>
+          <h2 className={`text-lg font-medium ${statusColor(order.status)}`}>{statusLabel(order.status)}</h2>
+          <p className="mt-0.5 text-sm text-neutral-600">{isPaid(order) ? 'Paid by card' : order.status === 'cancelled' ? 'You were not charged' : 'Not paid yet'}</p>
+          <ul className="mt-4 space-y-4">
+            {items.slice(0, SHOWN_ITEMS).map((item, index) => (
+              <li key={index} className="flex gap-4">
+                <img src={photo(item.image, 160)} alt="" loading="lazy" className="h-[72px] w-[72px] flex-shrink-0 rounded bg-neutral-100 object-contain mix-blend-multiply" />
+                <div className="min-w-0 pt-1">
+                  <Link to={`/product/${item.productId}`} className="line-clamp-2 text-[15px] font-medium hover:text-brand hover:underline">{item.name}</Link>
+                  <p className="mt-0.5 text-sm text-neutral-600">Quantity {item.quantity}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {hidden > 0 && (
+            <Link to={url} className="mt-4 inline-block text-sm font-medium text-brand hover:underline">
+              See {hidden} more {hidden === 1 ? 'product' : 'products'}
+            </Link>
+          )}
+        </div>
+        <div className="mt-5 flex flex-col gap-2.5 md:mt-0">
+          {order.payable && <button type="button" aria-label={`Pay now for order ${number}`} onClick={() => actions.payNow(order)} className={mainButton}>Pay now</button>}
+          <Link to={url} aria-label={`View details of order ${number}`} className={outlineButton}>View details</Link>
+          <button type="button" aria-label={`Buy the items of order ${number} again`} disabled={actions.buying === order.orderId} onClick={() => actions.buyAgain(order)} className={outlineButton}>
+            {actions.buying === order.orderId ? 'Adding...' : 'Buy again'}
+          </button>
+          {order.cancellable && <TextButton aria-label={`Cancel order ${number}`} onClick={() => actions.cancel(order)} className="h-11">Cancel order</TextButton>}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+export default function OrderHistoryPage({ openAccount, showToast }) {
+  const dispatch = useDispatch();
+  const [params, setParams] = useSearchParams();
+  const userEmail = useSelector((state) => state.users.logInEmail);
+  const loaded = useSelector((state) => state.orders.ordersOf === state.users.logInEmail);
+  const orders = useSelector((state) => state.orders.orders);
+  const error = useSelector((state) => state.orders.ordersError);
+  const actions = useOrderActions(showToast);
+
+  const search = params.get('q') || '';
+  const filter = FILTERS[params.get('status')] ? params.get('status') : '';
+
+  const load = () => userEmail && dispatch(fetchOrdersByUser(userEmail));
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      navigate("/login");
-    } else if (userEmail) {
-      dispatch(fetchOrdersByUser(userEmail));
-    }
-  }, [isAuthenticated, userEmail, dispatch, navigate]);
+    document.title = 'Your orders | VibeMart';
+    window.scrollTo(0, 0);
+  }, []);
 
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case "pending":
-        return <Badge color="warning" className="w-fit">Pending</Badge>;
-      case "processing":
-        return <Badge color="warning" className="w-fit">Processing</Badge>;
-      case "shipped":
-        return <Badge color="info" className="w-fit">Shipped</Badge>;
-      case "delivered":
-        return <Badge color="success" className="w-fit">Delivered</Badge>;
-      case "cancelled":
-        return <Badge color="failure" className="w-fit">Cancelled</Badge>;
-      default:
-        return <Badge color="gray" className="w-fit">Unknown</Badge>;
-    }
+  useEffect(() => {
+    if (userEmail) dispatch(fetchOrdersByUser(userEmail));
+  }, [dispatch, userEmail]);
+
+  usePolling(load, Boolean(userEmail) && loaded && orders.some((order) => !isFinished(order)));
+
+  const update = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
   };
 
-  if (isLoading) {
-    return (
-      <div className="container mx-auto px-4 py-8 max-w-7xl flex justify-center">
-        <Spinner size="xl" />
+  const found = orders.filter((order) => matchesSearch(order, search));
+  const shown = found.filter((order) => inFilter(order, filter)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+
+  let content;
+  if (!userEmail) {
+    content = (
+      <Message title="Log in to see your orders" text="Your orders are saved to your account.">
+        <button type="button" onClick={() => openAccount('login')} className={mainButton}>Log in</button>
+      </Message>
+    );
+  } else if (!loaded && error) {
+    content = (
+      <Message title="Your orders did not load" text={error}>
+        <button type="button" onClick={load} className={mainButton}>Try again</button>
+      </Message>
+    );
+  } else if (!loaded) {
+    content = (
+      <div role="status" aria-label="Loading your orders" className="mt-6 space-y-5">
+        {[0, 1, 2].map((row) => <div key={row} className="store-skeleton h-56 rounded" />)}
       </div>
     );
-  }
-
-  if (error) {
-    return (
-      <div className="container mx-auto px-4 py-8 max-w-7xl text-center">
-        <p className="text-red-600">Error: {error}</p>
-        <Button onClick={() => dispatch(fetchOrdersByUser(userEmail))} className="mt-4">
-          Retry
-        </Button>
-      </div>
+  } else if (orders.length === 0) {
+    content = (
+      <Message title="You have no orders yet" text="When you buy something, you can follow it here.">
+        <Link to="/products" className={mainButton}>Browse products</Link>
+      </Message>
+    );
+  } else {
+    content = (
+      <>
+        <div className="mt-5 flex flex-col gap-4 lg:flex-row-reverse lg:items-center lg:justify-between">
+          <label className="relative block lg:w-[250px]">
+            <span className="sr-only">Search your orders</span>
+            <FaSearch aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-neutral-500" />
+            <input type="search" value={search} onChange={(event) => update('q', event.target.value)} placeholder="Product or order number" className="h-11 w-full rounded border border-neutral-400 pl-10 pr-3 text-base placeholder:text-neutral-500 focus:border-brand focus:ring-1 focus:ring-brand sm:text-[15px]" />
+          </label>
+          <div role="group" aria-label="Filter by status" className="store-snap -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
+            {[['', ['All']], ...Object.entries(FILTERS)].map(([key, [label]]) => {
+              const count = found.filter((order) => inFilter(order, key)).length;
+              const active = key === filter;
+              return (
+                <button key={key} type="button" aria-pressed={active} onClick={() => update('status', key)} className={`h-10 flex-shrink-0 rounded border px-3.5 text-sm transition-colors duration-150 ${active ? 'border-brand bg-brand-tint font-medium text-brand' : 'border-neutral-300 hover:bg-neutral-100'}`}>
+                  {label} <span className={active ? '' : 'text-neutral-600'}>({count})</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <p role="status" className="sr-only">{shown.length} {shown.length === 1 ? 'order' : 'orders'} shown</p>
+        {shown.length > 0 ? (
+          <ul className="mt-6 space-y-5">{shown.map((order) => <OrderCard key={order.orderId} order={order} actions={actions} />)}</ul>
+        ) : (
+          <Message title="No orders match" text={search ? `Nothing found for "${search}"${filter ? ` in ${FILTERS[filter][0]}` : ''}.` : `You have no orders in ${FILTERS[filter][0]}.`}>
+            <button type="button" onClick={() => setParams({}, { replace: true })} className={outlineButton}>Show all orders</button>
+          </Message>
+        )}
+      </>
     );
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5 }}
-      className="container mx-auto px-4 py-8 max-w-7xl"
-      style={{ paddingTop: "160px" }}
-    >
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold flex items-center gap-2">
-          <HiShoppingBag className="w-8 h-8 text-purple-700" />
-          Order History
-        </h1>
-        <Button onClick={() => navigate("/")}>
-          <HiHome className="mr-2 h-5 w-5" />
-          Back to Home
-        </Button>
+    <main className="store store-page">
+      <div className="mx-auto min-h-[60vh] max-w-[1000px] px-4 pb-16 sm:px-8 lg:pb-20">
+        <h1 className="text-2xl font-medium">Your orders</h1>
+        {content}
       </div>
-
-      {!orders || orders.length === 0 ? (
-        <Card className="text-center py-12">
-          <div className="flex justify-center">
-            <HiShoppingBag className="w-12 h-12 text-gray-400 mb-4" />
-          </div>
-          <h3 className="text-xl font-semibold text-gray-900 mb-2">
-            No orders yet
-          </h3>
-          <p className="text-gray-600 mb-6">
-            Your placed orders will appear here
-          </p>
-          <Button onClick={() => navigate("/products")}>
-            Start Shopping
-          </Button>
-        </Card>
-      ) : (
-        <div className="space-y-6">
-          {orders
-            .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-            .map((order) => (
-              <motion.div
-                key={order.orderId}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
-              >
-                <Card className="hover:shadow-lg transition-shadow">
-                  <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-                    <div>
-                      <div className="flex items-center gap-4 mb-2">
-                        <h3 className="text-xl font-semibold">
-                          Order #{order.orderId.slice(0, 8).toUpperCase()}
-                        </h3>
-                        {getStatusBadge(order.status)}
-                      </div>
-                      <p className="text-gray-600">
-                        Placed on {new Date(order.createdAt).toLocaleDateString()}
-                      </p>
-                      <p className="text-gray-600">
-                        {order.items?.length || 0} items • Total: ${parseFloat(order.totalAmount || 0).toFixed(2)}
-                      </p>
-                      <p className="text-gray-600">
-                        Payment: {order.paymentInfo?.paid ? "Paid" : "Not Paid"}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <Button
-                        onClick={() => navigate(`/orders/${order.orderId}`)}
-                        outline
-                      >
-                        View Details
-                      </Button>
-                      {order.status === "pending" && (
-                        <Button
-                          outline
-                          onClick={() => dispatch(cancelOrderWithNotification(order.orderId))}
-                        >
-                          Cancel Order
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-
-                  {order.items && (
-                    <div className="mt-4 pt-4 border-t border-gray-200">
-                      <div className="flex overflow-x-auto gap-4 pb-2">
-                        {order.items.slice(0, 4).map((item) => (
-                          <div key={item.productId} className="flex-shrink-0">
-                            <img
-                              src={item.image || "https://via.placeholder.com/100"}
-                              alt={item.name}
-                              className="w-16 h-16 object-cover rounded-lg"
-                            />
-                          </div>
-                        ))}
-                        {order.items.length > 4 && (
-                          <div className="flex-shrink-0 flex items-center justify-center w-16 h-16 bg-gray-100 rounded-lg">
-                            +{order.items.length - 4} more
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </Card>
-              </motion.div>
-            ))}
-        </div>
-      )}
-    </motion.div>
+      {actions.windows}
+    </main>
   );
 }

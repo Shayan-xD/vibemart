@@ -1,5 +1,6 @@
 package com.example.demo.model;
 
+import com.example.demo.service.OrderTotals;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 
@@ -22,6 +23,14 @@ public class Order {
 
     @Column(name = "total_amount", nullable = false)
     private double totalAmount;
+
+    // Worked out by the server. Empty on orders placed before it did that.
+    private Double subtotal;
+    private Double tax;
+    private Double shipping;
+
+    // True while the items are kept out of the shop's stock for this order
+    private Boolean stockHeld;
 
     @Column(name = "currency", nullable = false)
     private String currency;
@@ -71,4 +80,26 @@ public class Order {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public Double getSubtotal() { return subtotal; }
+    public Double getTax() { return tax; }
+    public Double getShipping() { return shipping; }
+
+    public void setTotals(OrderTotals totals) {
+        this.subtotal = totals.subtotal().doubleValue();
+        this.tax = totals.tax().doubleValue();
+        this.shipping = totals.shipping().doubleValue();
+        this.totalAmount = totals.total().doubleValue();
+    }
+
+    public boolean isStockHeld() { return Boolean.TRUE.equals(stockHeld); }
+    public void setStockHeld(boolean stockHeld) { this.stockHeld = stockHeld; }
+
+    // An unpaid order that is still open
+    public boolean isCancellable() {
+        return !(paymentInfo != null && paymentInfo.isPaid()) && List.of("pending", "failed", "requires_action").contains(status);
+    }
+
+    // Older orders have a total that came from the browser, so they cannot be paid any more
+    public boolean isPayable() { return isCancellable() && subtotal != null; }
 }

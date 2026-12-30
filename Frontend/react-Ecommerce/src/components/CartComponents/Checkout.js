@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
 import { loadStripe } from '@stripe/stripe-js';
 import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js';
 import { FaTimes } from 'react-icons/fa';
 import { addressLines } from '../../app/address';
 import { formatPrice } from '../../app/catalog';
-import { clearCart } from '../../features/cartSlice';
-import { fetchOrdersByUser, placeOrderAndNotify } from '../../features/orderSlice';
+import { isPaid } from '../../app/orders';
+import { fetchCartByUserEmail } from '../../features/cartSlice';
+import { fetchOrder, placeOrder, startPayment } from '../../features/orderSlice';
 import { FormMessage, SubmitButton } from '../forms/Fields';
 
 const stripePromise = loadStripe('pk_test_51RynqpJMgS2d0LaxZbX0K4jUXtumcFaCTq5p27LPauqs0dt6cIOXA3d68qsnTpbCImeqt5sigEJ8qZWbRMzLdG4R00CnHZGoib');
@@ -20,13 +20,38 @@ const CARD_OPTIONS = {
   },
 };
 
-function PaymentForm({ order, userEmail, busy, setBusy, onDone }) {
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function PaymentForm({ order, orderId, setOrderId, userEmail, busy, setBusy, onPaid }) {
   const dispatch = useDispatch();
   const stripe = useStripe();
   const elements = useElements();
   const [error, setError] = useState('');
   const [cardComplete, setCardComplete] = useState(false);
-  const { items, address, total } = order;
+  const { address, total } = order;
+
+  const confirmCard = async (clientSecret) => {
+    const { error: cardError, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
+      payment_method: {
+        card: elements.getElement(CardElement),
+        billing_details: {
+          email: userEmail,
+          address: {
+            line1: address.addressLine1,
+            line2: address.addressLine2 || '',
+            city: address.city,
+            state: address.state,
+            postal_code: address.postalCode,
+            country: address.country === 'Pakistan' ? 'PK' : address.country,
+          },
+        },
+      },
+    });
+    if (cardError) throw new Error(cardError.message);
+    if (paymentIntent.status !== 'succeeded') {
+      throw new Error('Your bank has not confirmed this payment yet. Check your orders before you pay again.');
+    }
+  };
 
   const pay = async (event) => {
     event.preventDefault();
@@ -38,48 +63,27 @@ function PaymentForm({ order, userEmail, busy, setBusy, onDone }) {
     setBusy(true);
     setError('');
     try {
-      const { clientSecret, orderId } = await dispatch(
-        placeOrderAndNotify({
-          userEmail,
-          cartItems: items,
-          totalAmount: total,
-          currency: 'USD',
-          shippingAddress: address,
-        })
-      ).unwrap();
-
-      const { error: cardError, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
-        payment_method: {
-          card: elements.getElement(CardElement),
-          billing_details: {
-            email: userEmail,
-            address: {
-              line1: address.addressLine1,
-              line2: address.addressLine2 || '',
-              city: address.city,
-              state: address.state,
-              postal_code: address.postalCode,
-              country: address.country === 'Pakistan' ? 'PK' : address.country,
-            },
-          },
-        },
-      });
-      if (cardError) throw new Error(cardError.message);
-      if (paymentIntent.status !== 'succeeded') {
-        throw new Error('Your bank has not confirmed this payment yet. Check your orders before you pay again.');
+      // A second try, for example after a declined card, pays for the same order
+      let id = orderId;
+      if (!id) {
+        try {
+          id = (await dispatch(placeOrder(order)).unwrap()).orderId;
+          setOrderId(id);
+        } finally {
+          dispatch(fetchCartByUserEmail(userEmail)); // the items moved to the order, or a price changed
+        }
       }
-
-      await dispatch(clearCart(userEmail)).unwrap();
+      const { clientSecret } = await dispatch(startPayment(id)).unwrap();
+      if (clientSecret) await confirmCard(clientSecret);
 
       // Stripe tells the server about the payment separately, so give the order a moment to show as paid
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        const orders = await dispatch(fetchOrdersByUser(userEmail)).unwrap();
-        const placed = orders.find((o) => o.orderId === orderId);
-        if (placed?.status === 'confirmed' && placed.paymentInfo.paid) break;
-        if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 2000));
+      let paid = false;
+      for (let attempt = 0; attempt < 8 && !paid; attempt++) {
+        if (attempt > 0) await wait(1000);
+        const result = await dispatch(fetchOrder(id));
+        paid = fetchOrder.fulfilled.match(result) && isPaid(result.payload);
       }
-      onDone(orderId);
+      onPaid(id, paid);
     } catch (reason) {
       setError((typeof reason === 'string' ? reason : reason?.message) || 'The payment did not go through. Try again.');
       setBusy(false);
@@ -109,11 +113,13 @@ function PaymentForm({ order, userEmail, busy, setBusy, onDone }) {
 
 // Not a native dialog on purpose: Stripe opens the bank's check in its own layer, and a native
 // dialog would cover it and block clicks.
-export default function Checkout({ order, userEmail, onClose, showToast }) {
-  const navigate = useNavigate();
+// `order` is { items, address, total } for a new order. With an `orderId` it pays for that order.
+// onClose gets the order id when an unpaid order was left behind.
+export default function Checkout({ order, userEmail, onClose, onPaid }) {
   const panel = useRef(null);
   const [busy, setBusy] = useState(false);
-  const close = () => !busy && onClose();
+  const [orderId, setOrderId] = useState(order.orderId);
+  const close = () => !busy && onClose(orderId);
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -139,17 +145,11 @@ export default function Checkout({ order, userEmail, onClose, showToast }) {
     }
   };
 
-  const done = (orderId) => {
-    showToast(`Order ${orderId.slice(0, 8).toUpperCase()} is placed.`, 'success');
-    onClose();
-    navigate('/orders');
-  };
-
   return (
     <div className="store checkout-layer" onKeyDown={onKeyDown} onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="checkout-title" className="checkout-panel px-5 pb-8 pt-4 outline-none sm:px-8 sm:pt-7">
         <header className="flex items-center justify-between">
-          <h2 id="checkout-title" className="text-2xl font-medium">Checkout</h2>
+          <h2 id="checkout-title" className="text-2xl font-medium">{order.orderId ? 'Pay for your order' : 'Checkout'}</h2>
           <button type="button" aria-label="Close" onClick={close} disabled={busy} className="-mr-3 flex h-11 w-11 items-center justify-center rounded text-neutral-600 hover:bg-neutral-100 disabled:opacity-40">
             <FaTimes aria-hidden="true" />
           </button>
@@ -165,7 +165,7 @@ export default function Checkout({ order, userEmail, onClose, showToast }) {
           </div>
         </dl>
         <Elements stripe={stripePromise}>
-          <PaymentForm order={order} userEmail={userEmail} busy={busy} setBusy={setBusy} onDone={done} />
+          <PaymentForm order={order} orderId={orderId} setOrderId={setOrderId} userEmail={userEmail} busy={busy} setBusy={setBusy} onPaid={onPaid} />
         </Elements>
       </div>
     </div>

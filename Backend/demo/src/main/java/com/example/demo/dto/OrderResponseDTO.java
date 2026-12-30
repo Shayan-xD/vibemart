@@ -7,6 +7,11 @@ public class OrderResponseDTO {
     private String userEmail;
     private List<OrderItemDTO> items;
     private double totalAmount;
+    private Double subtotal; // empty on older orders, like tax and shipping
+    private Double tax;
+    private Double shipping;
+    private boolean payable;
+    private boolean cancellable;
     private String currency;
     private ShippingAddressDTO shippingAddress;
     private String status;
@@ -34,4 +39,14 @@ public class OrderResponseDTO {
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
     public String getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(String updatedAt) { this.updatedAt = updatedAt; }
+    public Double getSubtotal() { return subtotal; }
+    public void setSubtotal(Double subtotal) { this.subtotal = subtotal; }
+    public Double getTax() { return tax; }
+    public void setTax(Double tax) { this.tax = tax; }
+    public Double getShipping() { return shipping; }
+    public void setShipping(Double shipping) { this.shipping = shipping; }
+    public boolean isPayable() { return payable; }
+    public void setPayable(boolean payable) { this.payable = payable; }
+    public boolean isCancellable() { return cancellable; }
+    public void setCancellable(boolean cancellable) { this.cancellable = cancellable; }
 }

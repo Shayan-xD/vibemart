@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { addressLines, cleanAddress, isCompleteAddress } from '../../app/address';
 import { cartTotals } from '../../app/cartTotals';
 import { formatPrice } from '../../app/catalog';
+import { orderNumber, paidMessage } from '../../app/orders';
 import { fetchCartByUserEmail, restoreCartItem } from '../../features/cartSlice';
 import { fetchProducts } from '../../features/productSlice';
 import { TextButton } from '../forms/Fields';
@@ -55,6 +56,7 @@ function UndoBar({ item, onUndo, onExpire }) {
 
 export default function CartPage({ openAccount, showToast }) {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const userEmail = useSelector((state) => state.users.logInEmail);
   const user = useSelector((state) => state.users.users.find((u) => u.email === state.users.logInEmail));
   const cart = useSelector((state) => state.cart.cartItemList.find((c) => c.userEmail === state.users.logInEmail));
@@ -94,6 +96,19 @@ export default function CartPage({ openAccount, showToast }) {
   const checkOut = () => {
     if (hasAddress) openCheckout();
     else openAccount('address', { onSaved: () => setWantsCheckout(true) });
+  };
+
+  const closeCheckout = (unpaidOrderId) => {
+    setOrder(null);
+    if (!unpaidOrderId) return;
+    showToast(`Order ${orderNumber(unpaidOrderId)} is saved but not paid. You can pay for it here.`, 'info');
+    navigate(`/orders/${unpaidOrderId}`);
+  };
+
+  const paid = (orderId, confirmed) => {
+    setOrder(null);
+    showToast(paidMessage(orderId, confirmed), confirmed ? 'success' : 'info');
+    navigate(`/orders/${orderId}`);
   };
 
   const undo = async (item) => {
@@ -196,7 +211,7 @@ export default function CartPage({ openAccount, showToast }) {
         </div>
       )}
 
-      {order && <Checkout order={order} userEmail={userEmail} onClose={() => setOrder(null)} showToast={showToast} />}
+      {order && <Checkout order={order} userEmail={userEmail} onClose={closeCheckout} onPaid={paid} />}
     </main>
   );
 }

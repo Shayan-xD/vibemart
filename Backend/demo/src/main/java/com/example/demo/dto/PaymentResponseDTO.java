@@ -1,7 +1,7 @@
 package com.example.demo.dto;
 
 public class PaymentResponseDTO {
-    private String clientSecret;
+    private String clientSecret; // empty when Stripe says the order is already paid
     private String orderId;
 
     public PaymentResponseDTO() {}

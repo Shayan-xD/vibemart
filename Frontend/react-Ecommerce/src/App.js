@@ -105,8 +105,8 @@ function AppContent() {
         <Route path="/reset-password" element={null} />
         <Route path="/product/:id" element={<ProductDetailPage onLogin={() => openAccount('login')} />} />
         <Route path="/cart" element={<CartPage openAccount={openAccount} showToast={showToast} />} />
-        <Route path="/orders" element={<OrderHistoryPage />} />
-        <Route path="/orders/:orderId" element={<OrderDetailPage />} />
+        <Route path="/orders" element={<OrderHistoryPage openAccount={openAccount} showToast={showToast} />} />
+        <Route path="/orders/:orderId" element={<OrderDetailPage openAccount={openAccount} showToast={showToast} />} />
         <Route path="/adminDashboard" element={<AdminDashboard setAdminLogin={setAdminLogin} adminLogin={adminLogin} />} />
       </Routes>
 

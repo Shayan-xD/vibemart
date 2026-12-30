@@ -1,199 +1,77 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import axios from "axios";
+import { apiError } from "../app/apiError";
+import { getToken } from "../app/session";
 import { addOrderNotification } from "./notificationSlice";
 
+const API = "http://localhost:8080/api";
+const auth = () => ({ headers: { Authorization: `Bearer ${getToken()}` } });
+
 const initialState = {
-  orders: [], // User-specific orders
-  allOrders: [], // All orders
+  orders: [], // the shopper's own orders
+  ordersOf: null, // whose orders these are, once they have loaded
+  ordersError: null,
+  allOrders: [], // every order, for the admin screen
   loading: false,
   error: null,
 };
 
-// Async thunk for placing order with Stripe PaymentIntent
-export const placeOrderAndNotify = createAsyncThunk(
-  "orders/placeOrderAndNotify",
-  async (orderData, { dispatch, rejectWithValue }) => {
+// The server takes names, prices and the total from the shop. The total sent here is only compared with it.
+export const placeOrder = createAsyncThunk(
+  "orders/placeOrder",
+  async ({ items, address, total }, { dispatch, rejectWithValue }) => {
     try {
-      const { userEmail, cartItems, totalAmount, shippingAddress, currency } = orderData;
-
-      // Basic validation
-      if (!cartItems || cartItems.length === 0)
-        throw new Error("Cannot place order with empty cart");
-
-      if (
-        !shippingAddress?.addressLine1 ||
-        !shippingAddress?.city ||
-        !shippingAddress?.state ||
-        !shippingAddress?.postalCode ||
-        !shippingAddress?.country
-      )
-        throw new Error("Please provide complete shipping address");
-
-      if (!["USD", "PKR"].includes(currency))
-        throw new Error("Invalid currency");
-
-      // Step 1: Create order on the backend
-      const orderPayload = {
-        userEmail,
-        items: cartItems.map((item) => ({
-          productId: item.productId,
-          name: item.name || "Unknown Product",
-          price: Number(item.price) || 0,
-          quantity: Number(item.quantity) || 1,
-          image: item.image || "https://via.placeholder.com/100",
-        })),
-        totalAmount: Number(totalAmount) || 0,
-        currency,
-        shippingAddress: {
-          addressLine1: shippingAddress?.addressLine1 || "",
-          addressLine2: shippingAddress?.addressLine2 || "",
-          city: shippingAddress?.city || "",
-          state: shippingAddress?.state || "",
-          postalCode: shippingAddress?.postalCode || "",
-          country: shippingAddress?.country || "",
-        },
-      };
-
-      const orderResponse = await fetch("http://localhost:8080/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orderPayload),
-      });
-
-      let orderResult;
-      try {
-        orderResult = await orderResponse.json();
-      } catch {
-        const text = await orderResponse.text();
-        return rejectWithValue(text || "Failed to create order");
-      }
-
-      if (!orderResponse.ok) {
-        return rejectWithValue(orderResult?.message || "Failed to create order");
-      }
-
-      const orderId = orderResult.orderId;
-
-      // Step 2: Create payment intent
-      const paymentResponse = await fetch("http://localhost:8080/api/payments/create-intent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          orderId,
-          amount: totalAmount,
-          currency,
-        }),
-      });
-
-      let paymentResult;
-      try {
-        paymentResult = await paymentResponse.json();
-      } catch {
-        const text = await paymentResponse.text();
-        return rejectWithValue(text || "Failed to create payment intent");
-      }
-
-      if (!paymentResponse.ok) {
-        return rejectWithValue(paymentResult?.message || "Failed to create payment intent");
-      }
-
-      // Add notification
-      dispatch(
-        addOrderNotification({
-          userEmail,
-          orderId,
-          totalAmount,
-          status: "pending",
-        })
-      );
-
-      // Clear cart after order placement
-      dispatch({ type: "cart/clearCart" });
-
-      return { ...orderResult, clientSecret: paymentResult.clientSecret };
+      const { data } = await axios.post(`${API}/orders`, {
+        items: items.map(({ productId, quantity }) => ({ productId, quantity })),
+        totalAmount: total,
+        currency: "USD",
+        shippingAddress: address,
+      }, auth());
+      dispatch(addOrderNotification({ userEmail: data.userEmail, orderId: data.orderId, totalAmount: data.totalAmount, status: data.status }));
+      return data;
     } catch (error) {
-      return rejectWithValue(error.message || "Failed to place order");
+      return rejectWithValue(apiError(error, "Your order was not placed. Try again."));
     }
   }
 );
 
-// Async thunk for fetching orders by userEmail
-export const fetchOrdersByUser = createAsyncThunk(
-  "orders/fetchOrdersByUser",
-  async (userEmail, { rejectWithValue }) => {
-    try {
-      const response = await fetch(`http://localhost:8080/api/orders/user/${userEmail}`, {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-      });
-
-      let result;
-      try {
-        result = await response.json();
-      } catch {
-        const text = await response.text();
-        return rejectWithValue(text || "Failed to fetch orders");
-      }
-
-      if (!response.ok) {
-        return rejectWithValue(result?.message || "Failed to fetch orders");
-      }
-
-      return result;
-    } catch (error) {
-      return rejectWithValue(error.message || "Failed to fetch orders");
-    }
+// Gives Stripe's client secret for an unpaid order, or none when Stripe says it is already paid
+export const startPayment = createAsyncThunk("orders/startPayment", async (orderId, { rejectWithValue }) => {
+  try {
+    return (await axios.post(`${API}/payments/create-intent`, { orderId }, auth())).data;
+  } catch (error) {
+    return rejectWithValue(apiError(error, "The payment did not start. Try again."));
   }
-);
+});
 
-// Async thunk for canceling an order
-export const cancelOrderWithNotification = createAsyncThunk(
-  "orders/cancelOrderWithNotification",
-  async (orderId, { dispatch, getState, rejectWithValue }) => {
-    try {
-      const state = getState();
-      const order = state.orders.orders.find((o) => o.orderId === orderId);
-
-      if (!order) {
-        throw new Error("Order not found");
-      }
-
-      if (order.status !== "pending") {
-        throw new Error("Only pending orders can be cancelled");
-      }
-
-      const response = await fetch(`http://localhost:8080/api/orders/${orderId}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-      });
-
-      let result;
-      try {
-        result = await response.json();
-      } catch {
-        const text = await response.text();
-        return rejectWithValue(text || "Failed to cancel order");
-      }
-
-      if (!response.ok) {
-        return rejectWithValue(result?.message || "Failed to cancel order");
-      }
-
-      // Add notification
-      dispatch(
-        addOrderNotification({
-          userEmail: order.userEmail,
-          orderId,
-          totalAmount: order.totalAmount,
-          status: "cancelled",
-        })
-      );
-
-      return result;
-    } catch (error) {
-      return rejectWithValue(error.message || "Failed to cancel order");
-    }
+export const fetchOrdersByUser = createAsyncThunk("orders/fetchOrdersByUser", async (userEmail, { rejectWithValue }) => {
+  try {
+    return (await axios.get(`${API}/orders/user/${encodeURIComponent(userEmail)}`, auth())).data;
+  } catch (error) {
+    return rejectWithValue(apiError(error, "Your orders did not load. Try again."));
   }
-);
+});
+
+export const fetchOrder = createAsyncThunk("orders/fetchOrder", async (orderId, { rejectWithValue }) => {
+  try {
+    return (await axios.get(`${API}/orders/${encodeURIComponent(orderId)}`, auth())).data;
+  } catch (error) {
+    return rejectWithValue({ missing: error.response?.status === 404, message: apiError(error, "This order did not load. Try again.") });
+  }
+});
+
+// The result can still be "confirmed": then Stripe had already taken the payment
+export const cancelOrder = createAsyncThunk("orders/cancelOrder", async (orderId, { dispatch, rejectWithValue }) => {
+  try {
+    const { data } = await axios.delete(`${API}/orders/${encodeURIComponent(orderId)}`, auth());
+    if (data.status === "cancelled") {
+      dispatch(addOrderNotification({ userEmail: data.userEmail, orderId, totalAmount: data.totalAmount, status: data.status }));
+    }
+    return data;
+  } catch (error) {
+    return rejectWithValue(apiError(error, "The order was not cancelled. Try again."));
+  }
+});
 
 // Async thunk for fetching all orders
 export const fetchAllOrders = createAsyncThunk(
@@ -271,100 +149,30 @@ export const updateOrderStatusWithNotification = createAsyncThunk(
   }
 );
 
+const saveOrder = (state, action) => {
+  const index = state.orders.findIndex((order) => order.orderId === action.payload.orderId);
+  if (index === -1) state.orders.unshift(action.payload);
+  else state.orders[index] = action.payload;
+};
+
 const orderSlice = createSlice({
   name: "orders",
   initialState,
-  reducers: {
-    updateOrderStatus: (state, action) => {
-      const { orderId, status } = action.payload;
-      const order = state.orders.find((o) => o.orderId === orderId);
-      if (order) {
-        order.status = status;
-        order.updatedAt = new Date().toISOString();
-        if (status === "confirmed" && order.paymentInfo) {
-          order.paymentInfo.paid = true;
-        }
-      }
-    },
-    webhookOrderUpdate: (state, action) => {
-      const { orderId, status, paymentInfo } = action.payload;
-      const order = state.orders.find((o) => o.orderId === orderId);
-      if (order) {
-        order.status = status;
-        order.updatedAt = new Date().toISOString();
-        if (paymentInfo) {
-          order.paymentInfo = { ...order.paymentInfo, ...paymentInfo };
-        }
-      }
-    },
-    syncOrderFromBackend: (state, action) => {
-      const updatedOrder = action.payload;
-      const index = state.orders.findIndex((o) => o.orderId === updatedOrder.orderId);
-      if (index !== -1) {
-        state.orders[index] = updatedOrder;
-      }
-    },
-  },
+  reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(placeOrderAndNotify.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(placeOrderAndNotify.fulfilled, (state, action) => {
-        const { orderId, userEmail, items, totalAmount, currency, shippingAddress, paymentInfo, createdAt, updatedAt } = action.payload;
-
-        const newOrder = {
-          orderId,
-          userEmail,
-          items,
-          totalAmount: Number(totalAmount) || 0,
-          currency,
-          shippingAddress,
-          status: "pending",
-          paymentInfo: {
-            method: paymentInfo?.method || "Stripe",
-            paymentIntentId: paymentInfo?.paymentIntentId || null,
-            paid: paymentInfo?.paid || false,
-          },
-          createdAt: createdAt || new Date().toISOString(),
-          updatedAt: updatedAt || new Date().toISOString(),
-        };
-
-        state.orders.push(newOrder);
-        state.loading = false;
-      })
-      .addCase(placeOrderAndNotify.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload || "Failed to place order";
-      })
+      .addCase(placeOrder.fulfilled, saveOrder)
+      .addCase(fetchOrder.fulfilled, saveOrder)
+      .addCase(cancelOrder.fulfilled, saveOrder)
       .addCase(fetchOrdersByUser.pending, (state) => {
-        state.loading = true;
-        state.error = null;
+        state.ordersError = null;
       })
       .addCase(fetchOrdersByUser.fulfilled, (state, action) => {
         state.orders = action.payload;
-        state.loading = false;
+        state.ordersOf = action.meta.arg;
       })
       .addCase(fetchOrdersByUser.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload || "Failed to fetch orders";
-      })
-      .addCase(cancelOrderWithNotification.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(cancelOrderWithNotification.fulfilled, (state, action) => {
-        const order = state.orders.find((o) => o.orderId === action.payload.orderId);
-        if (order) {
-          order.status = action.payload.status;
-          order.updatedAt = action.payload.updatedAt;
-        }
-        state.loading = false;
-      })
-      .addCase(cancelOrderWithNotification.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload || "Failed to cancel order";
+        state.ordersError = action.payload || "Your orders did not load. Try again.";
       })
       .addCase(updateOrderStatusWithNotification.pending, (state) => {
         state.loading = true;
@@ -406,5 +214,4 @@ const orderSlice = createSlice({
   },
 });
 
-export const { updateOrderStatus, webhookOrderUpdate, syncOrderFromBackend } = orderSlice.actions;
 export default orderSlice.reducer;

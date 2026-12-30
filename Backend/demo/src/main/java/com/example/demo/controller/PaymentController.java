@@ -3,6 +3,7 @@ package com.example.demo.controller;
 import com.example.demo.dto.PaymentRequestDTO;
 import com.example.demo.dto.PaymentResponseDTO;
 import com.example.demo.service.PaymentService;
+import com.example.demo.service.TokenService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -17,31 +18,24 @@ public class PaymentController {
     private final PaymentService paymentService;
     private static final Logger logger = LoggerFactory.getLogger(PaymentController.class);
 
-    public PaymentController(PaymentService paymentService) {
+    private final TokenService tokenService;
+
+    public PaymentController(PaymentService paymentService, TokenService tokenService) {
         this.paymentService = paymentService;
+        this.tokenService = tokenService;
     }
 
     @PostMapping("/create-intent")
-    public ResponseEntity<PaymentResponseDTO> createPaymentIntent(@Valid @RequestBody PaymentRequestDTO request) {
-        logger.info("Received PaymentRequestDTO: amount={}, currency={}, orderId={}",
-                request.getAmount(), request.getCurrency(), request.getOrderId());
-
-        try {
-            PaymentResponseDTO response = paymentService.createPaymentIntent(request);
-            logger.info("PaymentIntent created successfully for orderId: {}", request.getOrderId());
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            logger.error("Failed to create PaymentIntent for orderId: {}", request.getOrderId(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-        }
+    public ResponseEntity<PaymentResponseDTO> startPayment(@Valid @RequestBody PaymentRequestDTO request,
+                                                           @RequestHeader(value = "Authorization", required = false) String authorization) {
+        String email = tokenService.requireUser(authorization).getEmail();
+        return ResponseEntity.ok(paymentService.startPayment(email, request.getOrderId()));
     }
 
     @PostMapping("/webhook")
     public ResponseEntity<String> handleWebhook(
             @RequestBody String payload,
             @RequestHeader(value = "Stripe-Signature", required = false) String sigHeader) {
-
-        logger.info("Received webhook with signature: {}", sigHeader);
 
         // Check if signature is present
         if (sigHeader == null || sigHeader.trim().isEmpty()) {
