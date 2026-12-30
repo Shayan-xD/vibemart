@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { addressLines, cleanAddress, isCompleteAddress } from '../../app/address';
 import { cartTotals } from '../../app/cartTotals';
 import { formatPrice } from '../../app/catalog';
+import { markJustPaid } from '../../app/justPaid';
 import { orderNumber, paidMessage } from '../../app/orders';
 import { fetchCartByUserEmail, restoreCartItem } from '../../features/cartSlice';
 import { fetchProducts } from '../../features/productSlice';
@@ -106,6 +107,7 @@ export default function CartPage({ openAccount, showToast }) {
   };
 
   const paid = (orderId, confirmed) => {
+    markJustPaid(orderId);
     setOrder(null);
     showToast(paidMessage(orderId, confirmed), confirmed ? 'success' : 'info');
     navigate(`/orders/${orderId}`);

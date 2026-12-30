@@ -1,16 +1,21 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useSearchParams } from 'react-router-dom';
 import { FaSearch } from 'react-icons/fa';
-import { formatPrice, photo } from '../../app/catalog';
-import { FILTERS, formatDate, inFilter, isFinished, isPaid, matchesSearch, orderNumber, statusColor, statusLabel } from '../../app/orders';
+import { formatPrice } from '../../app/catalog';
+import { useCutouts } from '../../app/cutout';
+import { usePaidMoment } from '../../app/justPaid';
+import { FILTERS, ORDER_STEPS, formatDate, inFilter, isFinished, matchesSearch, orderNames, orderNumber, orderSize, reachedStep, statusLabel } from '../../app/orders';
 import { usePolling } from '../../app/usePolling';
 import { fetchOrdersByUser } from '../../features/orderSlice';
-import { TextButton } from '../forms/Fields';
+import PaidTape from './PaidTape';
+import Parcel from './Parcel';
+import ProductRail, { alsoLike, boughtBefore } from './ProductRail';
 import { mainButton, outlineButton, useOrderActions } from './useOrderActions';
 import '../../style/store.css';
+import '../../style/parcel.css';
 
-const SHOWN_ITEMS = 3;
+const PEEKING = 4; // products that look out of an earlier order
 
 function Message({ title, text, children }) {
   return (
@@ -22,47 +27,61 @@ function Message({ title, text, children }) {
   );
 }
 
-function OrderCard({ order, actions }) {
+function LatestOrder({ order, actions, jump }) {
   const url = `/orders/${order.orderId}`;
-  const items = order.items || [];
-  const hidden = items.length - SHOWN_ITEMS;
   const number = orderNumber(order.orderId);
+  const buying = actions.buying === order.orderId;
   return (
-    <li className="store-fade overflow-hidden rounded border border-neutral-300">
-      <dl className="grid grid-cols-2 gap-x-10 gap-y-2 border-b border-neutral-300 bg-neutral-50 px-4 py-3 text-sm sm:flex sm:px-6">
-        <div><dt className="text-neutral-600">Order placed</dt><dd className="mt-0.5">{formatDate(order.createdAt)}</dd></div>
-        <div><dt className="text-neutral-600">Total</dt><dd className="mt-0.5">{formatPrice(order.totalAmount)}</dd></div>
-        <div className="col-span-2 flex gap-2 sm:ml-auto sm:block sm:text-right"><dt className="text-neutral-600">Order number</dt><dd className="sm:mt-0.5">{number}</dd></div>
-      </dl>
-      <div className="gap-8 px-4 py-5 sm:px-6 md:grid md:grid-cols-[minmax(0,1fr)_190px]">
-        <div>
-          <h2 className={`text-lg font-medium ${statusColor(order.status)}`}>{statusLabel(order.status)}</h2>
-          <p className="mt-0.5 text-sm text-neutral-600">{isPaid(order) ? 'Paid by card' : order.status === 'cancelled' ? 'You were not charged' : 'Not paid yet'}</p>
-          <ul className="mt-4 space-y-4">
-            {items.slice(0, SHOWN_ITEMS).map((item, index) => (
-              <li key={index} className="flex gap-4">
-                <img src={photo(item.image, 160)} alt="" loading="lazy" className="h-[72px] w-[72px] flex-shrink-0 rounded bg-neutral-100 object-contain mix-blend-multiply" />
-                <div className="min-w-0 pt-1">
-                  <Link to={`/product/${item.productId}`} className="line-clamp-2 text-[15px] font-medium hover:text-brand hover:underline">{item.name}</Link>
-                  <p className="mt-0.5 text-sm text-neutral-600">Quantity {item.quantity}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {hidden > 0 && (
-            <Link to={url} className="mt-4 inline-block text-sm font-medium text-brand hover:underline">
-              See {hidden} more {hidden === 1 ? 'product' : 'products'}
-            </Link>
-          )}
+    <Parcel
+      order={order}
+      jump={jump}
+      label="Latest order"
+      title={<div className="parcel-top"><h1>Your orders</h1></div>}
+      rows={(
+        <>
+          <p>Latest order</p>
+          <p className="parcel-number">{number}</p>
+          <dl>
+            <div><dt>Placed</dt><dd>{formatDate(order.createdAt)}</dd></div>
+            <div><dt>Total</dt><dd>{formatPrice(order.totalAmount)}</dd></div>
+            <div><dt>Items</dt><dd>{orderSize(order)}</dd></div>
+          </dl>
+        </>
+      )}
+    >
+      {order.payable && <button type="button" aria-label={`Pay for order ${number}`} onClick={() => actions.payNow(order)} className="tape-button">Pay {formatPrice(order.totalAmount)}</button>}
+      <Link to={url} aria-label={`View order ${number}`} className={order.payable ? 'line-button' : 'tape-button'}>View order</Link>
+      <button type="button" aria-label={`Buy the items of order ${number} again`} disabled={buying} onClick={() => actions.buyAgain(order)} className="line-button">{buying ? 'Adding...' : 'Buy again'}</button>
+      {order.cancellable && <button type="button" aria-label={`Cancel order ${number}`} onClick={() => actions.cancel(order)} className="text-button">Cancel order</button>}
+    </Parcel>
+  );
+}
+
+function SmallParcel({ order, photos, actions }) {
+  const items = order.items || [];
+  const number = orderNumber(order.orderId);
+  const buying = actions.buying === order.orderId;
+  return (
+    <li className="small-parcel">
+      <div aria-hidden="true" className="small-parcel-peek">
+        {items.slice(0, PEEKING).map((item, index) => photos?.[item.image]?.src && (
+          <img key={index} src={photos[item.image].src} alt="" className={photos[item.image].framed ? 'is-framed' : ''} />
+        ))}
+        {items.length > PEEKING && <span>+{items.length - PEEKING}</span>}
+      </div>
+      <div className="small-parcel-front">
+        <div className="small-parcel-head">
+          <h3><Link to={`/orders/${order.orderId}`} aria-label={`${statusLabel(order.status)}, view order ${number}`}>{statusLabel(order.status)}</Link></h3>
+          <p>{formatPrice(order.totalAmount)}</p>
         </div>
-        <div className="mt-5 flex flex-col gap-2.5 md:mt-0">
-          {order.payable && <button type="button" aria-label={`Pay now for order ${number}`} onClick={() => actions.payNow(order)} className={mainButton}>Pay now</button>}
-          <Link to={url} aria-label={`View details of order ${number}`} className={outlineButton}>View details</Link>
-          <button type="button" aria-label={`Buy the items of order ${number} again`} disabled={actions.buying === order.orderId} onClick={() => actions.buyAgain(order)} className={outlineButton}>
-            {actions.buying === order.orderId ? 'Adding...' : 'Buy again'}
-          </button>
-          {order.cancellable && <TextButton aria-label={`Cancel order ${number}`} onClick={() => actions.cancel(order)} className="h-11">Cancel order</TextButton>}
+        <p>{orderNames(order)}</p>
+        <p>{formatDate(order.createdAt)}, order {number}</p>
+        <div className="small-parcel-actions">
+          {order.payable && <button type="button" aria-label={`Pay for order ${number}`} onClick={() => actions.payNow(order)} className="tape-button">Pay now</button>}
+          <button type="button" aria-label={`Buy the items of order ${number} again`} disabled={buying} onClick={() => actions.buyAgain(order)} className="line-button">{buying ? 'Adding...' : 'Buy again'}</button>
+          {order.cancellable && <button type="button" aria-label={`Cancel order ${number}`} onClick={() => actions.cancel(order)} className="text-button">Cancel order</button>}
         </div>
+        {order.status !== 'cancelled' && <div aria-hidden="true" className="small-parcel-tape"><span style={{ width: `${((reachedStep(order) + 1) / ORDER_STEPS.length) * 100}%` }} /></div>}
       </div>
     </li>
   );
@@ -75,7 +94,9 @@ export default function OrderHistoryPage({ openAccount, showToast }) {
   const loaded = useSelector((state) => state.orders.ordersOf === state.users.logInEmail);
   const orders = useSelector((state) => state.orders.orders);
   const error = useSelector((state) => state.orders.ordersError);
+  const products = useSelector((state) => state.products.productList);
   const actions = useOrderActions(showToast);
+  const [paidOrder, endPaidMoment] = usePaidMoment(orders);
 
   const search = params.get('q') || '';
   const filter = FILTERS[params.get('status')] ? params.get('status') : '';
@@ -100,8 +121,18 @@ export default function OrderHistoryPage({ openAccount, showToast }) {
     setParams(next, { replace: true });
   };
 
-  const found = orders.filter((order) => matchesSearch(order, search));
-  const shown = found.filter((order) => inFilter(order, filter)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const sorted = useMemo(() => [...orders].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))), [orders]);
+  const latest = sorted[0];
+  const found = sorted.filter((order) => matchesSearch(order, search));
+  const filtering = Boolean(search || filter);
+  // The latest order has the big parcel, so it is only listed when it is part of a search
+  const shown = filtering ? found.filter((order) => inFilter(order, filter)) : sorted.slice(1);
+  const photos = useCutouts(sorted.flatMap((order) => (order.items || []).slice(0, PEEKING).map((item) => item.image)));
+
+  // The box of an order paid from the list is only in view at the top
+  useEffect(() => {
+    if (paidOrder && paidOrder === latest?.orderId) window.scrollTo(0, 0);
+  }, [paidOrder, latest]);
 
   let content;
   if (!userEmail) {
@@ -131,18 +162,19 @@ export default function OrderHistoryPage({ openAccount, showToast }) {
   } else {
     content = (
       <>
-        <div className="mt-5 flex flex-col gap-4 lg:flex-row-reverse lg:items-center lg:justify-between">
+        <h2 className="parcel-heading">{filtering ? 'Orders found' : 'Earlier orders'}</h2>
+        <div className="flex flex-col gap-4 lg:flex-row-reverse lg:items-center lg:justify-between">
           <label className="relative block lg:w-[250px]">
             <span className="sr-only">Search your orders</span>
             <FaSearch aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-neutral-500" />
-            <input type="search" value={search} onChange={(event) => update('q', event.target.value)} placeholder="Product or order number" className="h-11 w-full rounded border border-neutral-400 pl-10 pr-3 text-base placeholder:text-neutral-500 focus:border-brand focus:ring-1 focus:ring-brand sm:text-[15px]" />
+            <input type="search" value={search} onChange={(event) => update('q', event.target.value)} placeholder="Product or order number" className="h-11 w-full rounded border border-neutral-400 bg-white pl-10 pr-3 text-base placeholder:text-neutral-500 focus:border-brand focus:ring-1 focus:ring-brand sm:text-[15px]" />
           </label>
           <div role="group" aria-label="Filter by status" className="store-snap -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
             {[['', ['All']], ...Object.entries(FILTERS)].map(([key, [label]]) => {
               const count = found.filter((order) => inFilter(order, key)).length;
               const active = key === filter;
               return (
-                <button key={key} type="button" aria-pressed={active} onClick={() => update('status', key)} className={`h-10 flex-shrink-0 rounded border px-3.5 text-sm transition-colors duration-150 ${active ? 'border-brand bg-brand-tint font-medium text-brand' : 'border-neutral-300 hover:bg-neutral-100'}`}>
+                <button key={key} type="button" aria-pressed={active} onClick={() => update('status', key)} className={`h-10 flex-shrink-0 rounded border px-3.5 text-sm transition-colors duration-150 ${active ? 'border-brand bg-brand font-semibold text-white' : 'border-[#c9b5e6] bg-white hover:border-brand'}`}>
                   {label} <span className={active ? '' : 'text-neutral-600'}>({count})</span>
                 </button>
               );
@@ -151,7 +183,7 @@ export default function OrderHistoryPage({ openAccount, showToast }) {
         </div>
         <p role="status" className="sr-only">{shown.length} {shown.length === 1 ? 'order' : 'orders'} shown</p>
         {shown.length > 0 ? (
-          <ul className="mt-6 space-y-5">{shown.map((order) => <OrderCard key={order.orderId} order={order} actions={actions} />)}</ul>
+          <ul className="parcel-shelf">{shown.map((order) => <SmallParcel key={order.orderId} order={order} photos={photos} actions={actions} />)}</ul>
         ) : (
           <Message title="No orders match" text={search ? `Nothing found for "${search}"${filter ? ` in ${FILTERS[filter][0]}` : ''}.` : `You have no orders in ${FILTERS[filter][0]}.`}>
             <button type="button" onClick={() => setParams({}, { replace: true })} className={outlineButton}>Show all orders</button>
@@ -161,12 +193,25 @@ export default function OrderHistoryPage({ openAccount, showToast }) {
     );
   }
 
+  const hasOrders = userEmail && loaded && orders.length > 0;
   return (
-    <main className="store store-page">
-      <div className="mx-auto min-h-[60vh] max-w-[1000px] px-4 pb-16 sm:px-8 lg:pb-20">
-        <h1 className="text-2xl font-medium">Your orders</h1>
-        {content}
-      </div>
+    <main className="store parcel-page">
+      {hasOrders ? (
+        <>
+          <LatestOrder key={latest.orderId} order={latest} actions={actions} jump={paidOrder === latest.orderId} />
+          <div className="parcel-wrap">
+            {orders.length > 1 && <section aria-label="Orders" className="parcel-section">{content}</section>}
+            <ProductRail title="Buy again" products={boughtBefore(sorted, products)} showToast={showToast} />
+            <ProductRail title="You may also like" products={alsoLike(latest, orders, products)} showToast={showToast} />
+          </div>
+        </>
+      ) : (
+        <div className="parcel-message">
+          <h1 className="parcel-heading">Your orders</h1>
+          {content}
+        </div>
+      )}
+      {paidOrder && <PaidTape onEnd={endPaidMoment} />}
       {actions.windows}
     </main>
   );

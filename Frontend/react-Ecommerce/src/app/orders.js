@@ -57,3 +57,37 @@ export function costs(order) {
 
 export const paidMessage = (orderId, confirmed) =>
   confirmed ? `Order ${orderNumber(orderId)} is paid.` : 'Your payment went through. The order will show as paid in a moment.';
+
+export const ORDER_STEPS = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'];
+export const stepLabel = (step) => (step === 'pending' ? 'Placed' : statusLabel(step));
+export const reachedStep = (order) => Math.max(0, ORDER_STEPS.indexOf(order.status));
+
+const NOTES = {
+  pending: 'We start on your order as soon as it is paid.',
+  requires_action: 'Your bank has to approve this payment. Pay again if you closed its window.',
+  failed: 'Your card was not charged. Try again, or use another card.',
+  confirmed: 'Your payment went through. Next, we get your order ready.',
+  processing: 'We are getting your items ready to send.',
+  shipped: 'Your order has left our shop.',
+  delivered: 'Your order has arrived. Enjoy it.',
+};
+
+export function orderNote(order) {
+  if (order.cancellable && !order.payable) return "This order is too old to pay for. Buy the items again to order them at today's prices.";
+  if (order.status === 'cancelled') return isPaid(order) ? 'This order was cancelled.' : 'This order was cancelled. You were not charged.';
+  return NOTES[order.status];
+}
+
+// "Kids Nightwear", "3 products" or "2 products, 5 pieces"
+export function orderSize(order) {
+  const items = order.items || [];
+  const pieces = countItems(order);
+  if (items.length === 1) return pieces === 1 ? items[0].name : `${items[0].name}, ${pieces} pieces`;
+  return pieces === items.length ? `${items.length} products` : `${items.length} products, ${pieces} pieces`;
+}
+
+export function orderNames(order) {
+  const items = order.items || [];
+  if (items.length > 3) return `${items[0].name}, ${items[1].name} and ${items.length - 2} more`;
+  return items.map((item) => item.name + (item.quantity > 1 ? ` × ${item.quantity}` : '')).join(', ');
+}

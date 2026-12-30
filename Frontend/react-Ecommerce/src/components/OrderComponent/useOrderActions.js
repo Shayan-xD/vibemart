@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { markJustPaid } from '../../app/justPaid';
 import { orderNumber, paidMessage } from '../../app/orders';
 import { addItemToCartWithNotification } from '../../features/cartSlice';
 import { cancelOrder } from '../../features/orderSlice';
@@ -109,6 +110,7 @@ export function useOrderActions(showToast) {
           userEmail={userEmail}
           onClose={() => setPaying(null)}
           onPaid={(orderId, confirmed) => {
+            markJustPaid(orderId);
             setPaying(null);
             showToast(paidMessage(orderId, confirmed), confirmed ? 'success' : 'info');
           }}
