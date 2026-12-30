@@ -34,7 +34,7 @@ export default function ProfileMenu({ open, setOpen, openAccount, showToast }) {
       button={
         <>
           <span aria-hidden="true" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-brand text-white">{name.trim()[0].toUpperCase()}</span>
-          <span className="max-w-[120px] truncate">{name}</span>
+          <span className="max-w-[calc(100vw-250px)] truncate sm:max-w-[240px] lg:max-w-[150px] xl:max-w-[240px]">{name}</span>
           <FaChevronDown aria-hidden="true" className="text-[10px] text-neutral-600" />
         </>
       }
