@@ -26,7 +26,7 @@ export default function NavMenu({ name, open, setOpen, buttonLabel, button, butt
 
   // Below 1024px the wrapper is not positioned, so the panel lines up with the whole navbar
   return (
-    <div ref={wrapper} className="store lg:relative">
+    <div ref={wrapper} className="lg:relative">
       <button
         ref={trigger}
         type="button"
@@ -42,7 +42,7 @@ export default function NavMenu({ name, open, setOpen, buttonLabel, button, butt
         <section
           id={`menu-${name}`}
           aria-label={panelLabel}
-          className={`nav-panel absolute inset-x-0 top-full border-y border-neutral-300 bg-white shadow-lg lg:left-auto lg:right-0 lg:top-[calc(100%+10px)] lg:rounded-lg lg:border ${panelClass}`}
+          className={`nav-panel absolute inset-x-0 top-full border-y-4 border-brand bg-white shadow-lg lg:left-auto lg:right-0 lg:top-[calc(100%+14px)] lg:border-b-0 ${panelClass}`}
         >
           {children}
         </section>

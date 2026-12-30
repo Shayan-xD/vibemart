@@ -2,6 +2,18 @@
 
 export const PAGE_SIZE = 12;
 
+export const CATEGORIES = ['Clothing', 'Electronics', 'Gaming', 'Home', 'Sports'];
+
+// { category: [subcategories that have products] }
+export function subcategories(products) {
+  const subs = {};
+  products.forEach(({ category, subCategory }) => {
+    const list = (subs[category] ??= []);
+    if (subCategory && !list.includes(subCategory)) list.push(subCategory);
+  });
+  return subs;
+}
+
 export const SORTS = {
   newest: 'Newest',
   'price-asc': 'Price: low to high',

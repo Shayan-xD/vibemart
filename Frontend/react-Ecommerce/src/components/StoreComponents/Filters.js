@@ -10,8 +10,8 @@ const countBy = (products, key) =>
 
 function Group({ title, children }) {
   return (
-    <fieldset className="border-t border-neutral-200 py-4 first:border-t-0 first:pt-0">
-      <legend className="float-left mb-2 w-full text-sm font-medium text-neutral-900">{title}</legend>
+    <fieldset className="border-t-2 border-ink/15 py-5 first:border-t-0 first:pt-0">
+      <legend className="display float-left mb-3 w-full text-[26px]">{title}</legend>
       <div className="clear-both space-y-0.5">{children}</div>
     </fieldset>
   );
@@ -19,16 +19,16 @@ function Group({ title, children }) {
 
 function Option({ type, name, checked, onChange, count, children }) {
   return (
-    <label className={`flex min-h-8 cursor-pointer items-center gap-2.5 text-sm ${checked ? 'font-medium text-brand' : 'text-neutral-700 hover:text-neutral-900'}`}>
+    <label className={`flex min-h-9 cursor-pointer items-center gap-2.5 ${checked ? 'font-semibold' : 'hover:underline'}`}>
       <input
         type={type}
         name={name}
         checked={checked}
         onChange={onChange}
-        className={`h-4 w-4 shrink-0 border-neutral-400 text-brand focus:ring-brand ${type === 'checkbox' ? 'rounded-sm' : ''}`}
+        className={`h-5 w-5 shrink-0 border-2 border-ink text-brand focus:ring-brand ${type === 'checkbox' ? 'rounded-sm' : ''}`}
       />
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      <span className="text-[13px] font-normal text-neutral-500">{count}</span>
+      <span className="text-[15px] font-normal text-[#6B4C8C]">{count}</span>
     </label>
   );
 }
@@ -43,13 +43,13 @@ function PriceRange({ min, max, onApply }) {
     onApply(swap ? { min: to, max: from } : { min: from, max: to });
   };
 
-  const field = 'w-full min-w-0 rounded border-neutral-400 px-2 py-1.5 text-sm focus:border-brand focus:ring-brand';
+  const field = 'h-11 w-full min-w-0 rounded-[3px] border-2 border-ink px-2 focus:border-brand focus:ring-4 focus:ring-tape';
   return (
     <form onSubmit={apply} className="flex items-center gap-2">
       <input type="number" min="0" step="any" inputMode="decimal" placeholder="Min $" aria-label="Lowest price" value={from} onChange={(e) => setFrom(e.target.value)} className={field} />
-      <span className="text-sm text-neutral-500">to</span>
+      <span className="text-[15px]">to</span>
       <input type="number" min="0" step="any" inputMode="decimal" placeholder="Max $" aria-label="Highest price" value={to} onChange={(e) => setTo(e.target.value)} className={field} />
-      <button type="submit" className="rounded border border-neutral-400 px-3 py-1.5 text-sm hover:bg-neutral-100">Go</button>
+      <button type="submit" className="h-11 rounded-[3px] bg-ink px-3.5 font-semibold text-white hover:bg-brand">Go</button>
     </form>
   );
 }

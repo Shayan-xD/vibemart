@@ -15,9 +15,9 @@ function Row({ className }) {
 export default function Stars({ value, className = '' }) {
   return (
     <span role="img" aria-label={`${value.toFixed(1)} out of 5 stars`} className={`relative inline-block ${className}`}>
-      <Row className="text-neutral-300" />
+      <Row className="text-[#D9CBE8]" />
       <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${(value / 5) * 100}%` }}>
-        <Row className="text-amber-600" />
+        <Row className="text-brand" />
       </span>
     </span>
   );

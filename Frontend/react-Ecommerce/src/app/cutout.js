@@ -130,8 +130,8 @@ const load = (src) =>
     image.src = src;
   });
 
-async function cut(url) {
-  const src = photo(url, SIZE);
+async function cut(url, size) {
+  const src = photo(url, size);
   if (!src) return { framed: true, ratio: 1 };
   let image;
   try {
@@ -141,7 +141,7 @@ async function cut(url) {
   }
   const whole = { src, framed: true, ratio: image.naturalWidth / image.naturalHeight };
   try {
-    const scale = Math.min(1, SIZE / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(1, size / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(image.naturalWidth * scale);
     canvas.height = Math.round(image.naturalHeight * scale);
@@ -162,24 +162,25 @@ async function cut(url) {
 
 const cuts = new Map(); // each photo is cut once per visit
 
-const getCut = (url) => {
-  if (!cuts.has(url)) cuts.set(url, cut(url));
-  return cuts.get(url);
+const getCut = (url, size) => {
+  const key = `${size} ${url}`;
+  if (!cuts.has(key)) cuts.set(key, cut(url, size));
+  return cuts.get(key);
 };
 
 // { url: { src, ratio, framed } } once every photo is ready, null before that
-export function useCutouts(urls) {
+export function useCutouts(urls, size = SIZE) {
   const key = JSON.stringify([...new Set(urls)]);
   const [ready, setReady] = useState({ key: null });
   useEffect(() => {
     let current = true;
     const list = JSON.parse(key);
-    Promise.all(list.map(getCut)).then((results) => {
+    Promise.all(list.map((url) => getCut(url, size))).then((results) => {
       if (current) setReady({ key, photos: Object.fromEntries(list.map((url, index) => [url, results[index]])) });
     });
     return () => {
       current = false;
     };
-  }, [key]);
+  }, [key, size]);
   return ready.key === key ? ready.photos : null;
 }

@@ -2,15 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { useNavigationType, useSearchParams } from 'react-router-dom';
 import { FaSlidersH, FaTimes } from 'react-icons/fa';
-import { PAGE_SIZE, SORTS, filterProducts, formatPrice, readFilters, sortProducts } from '../app/catalog';
+import { CATEGORIES, PAGE_SIZE, SORTS, filterProducts, formatPrice, readFilters, sortProducts, subcategories } from '../app/catalog';
 import { useCatalog } from '../app/useCatalog';
+import { useQuickAdd } from '../app/useQuickAdd';
 import { fetchProducts } from '../features/productSlice';
+import Photo, { CATEGORY_PHOTOS } from './HomeComponents/Photo';
 import Dialog from './StoreComponents/Dialog';
 import Filters from './StoreComponents/Filters';
 import ProductCard, { ProductCardSkeleton } from './StoreComponents/ProductCard';
 import '../style/store.css';
+import '../style/shop.css';
 
-const GRID = 'grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 xl:grid-cols-4 xl:gap-x-6';
 const FILTER_KEYS = ['q', 'category', 'sub', 'seller', 'min', 'max', 'rating', 'stock'];
 
 function activeChips(filters, names) {
@@ -31,9 +33,32 @@ function activeChips(filters, names) {
   return chips;
 }
 
+// The page title on purple, with the category's photo and links to go one level deeper
+function PageHead({ heading, count, loading, filters, subs, update }) {
+  const [name, at] = filters.q || filters.sellers.length ? [] : CATEGORY_PHOTOS[filters.category] || ['clothing-rail', '60% 40%'];
+  const choices = filters.category ? subs[filters.category] || [] : CATEGORIES;
+  const isOn = (choice) => (filters.category ? filters.subs.length === 1 && filters.subs[0] === choice : false);
+  const all = filters.category ? { sub: [] } : { category: '', sub: [] };
+  return (
+    <header className={`shop-head on-dark ${name ? '' : 'is-plain'}`}>
+      <div className="shop-head-text">
+        <h1>{heading}</h1>
+        <p role="status">{loading ? 'Loading products' : `${count} ${count === 1 ? 'product' : 'products'}`}</p>
+        <div className="shop-tabs">
+          <button type="button" aria-pressed={filters.category ? filters.subs.length === 0 : true} onClick={() => update(all)}>All</button>
+          {choices.map((choice) => (
+            <button key={choice} type="button" aria-pressed={isOn(choice)} onClick={() => update(filters.category ? { sub: [choice] } : { category: choice, sub: [] })}>{choice}</button>
+          ))}
+        </div>
+      </div>
+      {name && <Photo key={name} name={name} at={at} eager className="store-fade" />}
+    </header>
+  );
+}
+
 function Pagination({ page, pages, onChange }) {
-  const button = 'h-10 min-w-10 rounded border px-3 text-sm disabled:cursor-default disabled:opacity-40';
-  const plain = 'border-neutral-300 hover:enabled:bg-neutral-100';
+  const button = 'h-12 min-w-12 rounded-[3px] border-2 px-4 font-semibold disabled:cursor-default disabled:opacity-40';
+  const plain = 'border-ink hover:enabled:bg-ink hover:enabled:text-white';
   // First, last, and the pages around the current one
   const shown = Array.from({ length: pages }, (_, i) => i + 1).filter(
     (n) => n === 1 || n === pages || Math.abs(n - page) <= 1
@@ -49,7 +74,7 @@ function Pagination({ page, pages, onChange }) {
             aria-label={`Page ${n}`}
             aria-current={n === page ? 'page' : undefined}
             onClick={() => onChange(n)}
-            className={`${button} ${n === page ? 'border-brand bg-brand text-white' : plain}`}
+            className={`${button} ${n === page ? 'border-tape bg-tape' : plain}`}
           >
             {n}
           </button>
@@ -60,12 +85,14 @@ function Pagination({ page, pages, onChange }) {
   );
 }
 
-export default function Products() {
+export default function Products({ openAccount, showToast }) {
   const dispatch = useDispatch();
   const navigationType = useNavigationType();
   const [params, setParams] = useSearchParams();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { products, ratings, names, loading, failed } = useCatalog();
+  const { add, adding } = useQuickAdd({ openAccount, showToast });
+  const subs = useMemo(() => subcategories(products), [products]);
 
   const filters = useMemo(() => readFilters(params), [params]);
   const lookups = useMemo(() => ({ ratings, names }), [ratings, names]);
@@ -103,16 +130,18 @@ export default function Products() {
 
   const clearAll = () => update(Object.fromEntries(FILTER_KEYS.map((key) => [key, ''])));
 
-  const heading = filters.q ? `Results for "${filters.q}"` : filters.category || 'All products';
+  const heading = filters.q
+    ? `Results for "${filters.q}"`
+    : filters.category || (filters.sellers.length === 1 && names[filters.sellers[0]]) || 'All products';
   const filterPanel = <Filters products={products} filters={filters} lookups={lookups} onChange={update} />;
 
   if (failed) {
     return (
-      <main className="store store-page mx-auto min-h-screen max-w-[1400px] px-4 lg:px-8">
+      <main className="store store-page mx-auto min-h-screen w-[min(1280px,100%-36px)]">
         <div role="alert" className="py-20">
-          <h1 className="text-2xl font-medium">Products didn't load</h1>
-          <p className="mt-2 text-neutral-600">The shop can't reach the server right now. Check your connection and try again.</p>
-          <button type="button" onClick={() => dispatch(fetchProducts())} className="mt-6 h-11 rounded bg-brand px-6 font-medium text-white hover:bg-brand-dark">
+          <h1 className="text-6xl">Products didn't load</h1>
+          <p className="mt-4 text-lg">The shop can't reach the server right now. Check your connection and try again.</p>
+          <button type="button" onClick={() => dispatch(fetchProducts())} className="tape-button mt-6">
             Try again
           </button>
         </div>
@@ -121,65 +150,59 @@ export default function Products() {
   }
 
   return (
-    <main className="store store-page mx-auto min-h-screen max-w-[1400px] px-4 pb-20 lg:px-8">
-      <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-10">
-        <aside aria-label="Filters" className="hidden pt-1 lg:block">
+    <main className="store shop-page">
+      <PageHead heading={heading} count={results.length} loading={loading} filters={filters} subs={subs} update={update} />
+      <div className="shop-body">
+        <aside aria-label="Filters" className="hidden lg:block">
           {loading ? <div className="store-skeleton h-96 rounded" /> : filterPanel}
         </aside>
 
         <section aria-busy={loading}>
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-neutral-200 pb-4">
-            <div className="min-w-0">
-              <h1 className="break-words text-2xl font-medium leading-tight">{heading}</h1>
-              <p role="status" className="mt-1 text-sm text-neutral-600">
-                {loading ? 'Loading products' : `${results.length} ${results.length === 1 ? 'product' : 'products'}`}
-              </p>
-            </div>
-            <div className="flex w-full items-center gap-3 sm:w-auto">
-              <button type="button" onClick={() => setDrawerOpen(true)} className="flex h-10 flex-1 items-center justify-center gap-2 rounded border border-neutral-400 px-4 text-sm sm:flex-none lg:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex w-full items-center gap-3 sm:ml-auto sm:w-auto lg:order-last">
+              <button type="button" onClick={() => setDrawerOpen(true)} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-[3px] border-2 border-ink px-4 font-semibold sm:flex-none lg:hidden">
                 <FaSlidersH aria-hidden="true" /> Filters{chips.length > 0 && ` (${chips.length})`}
               </button>
-              <label className="flex flex-1 items-center gap-2 text-sm text-neutral-600 sm:flex-none">
+              <label className="flex flex-1 items-center gap-3 font-semibold sm:flex-none">
                 <span className="sr-only whitespace-nowrap sm:not-sr-only sm:whitespace-nowrap">Sort by</span>
-                <select value={filters.sort} onChange={(event) => update({ sort: event.target.value })} className="h-10 w-full rounded border-neutral-400 py-0 pl-3 pr-9 text-sm text-neutral-900 focus:border-brand focus:ring-brand">
+                <select value={filters.sort} onChange={(event) => update({ sort: event.target.value })} className="h-12 w-full rounded-[3px] border-2 border-ink py-0 pl-3 pr-9 focus:border-brand focus:ring-4 focus:ring-tape">
                   {Object.entries(SORTS).map(([value, label]) => (
                     <option key={value} value={value}>{label}</option>
                   ))}
                 </select>
               </label>
             </div>
-          </div>
-
           {chips.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-1 basis-80 flex-wrap items-center gap-2">
               {chips.map(([label, change]) => (
-                <button key={label} type="button" aria-label={`Remove filter: ${label}`} onClick={() => update(change)} className="store-chip flex min-h-8 items-center gap-2 rounded border border-brand/40 bg-brand-tint px-2.5 text-sm text-brand hover:border-brand">
+                <button key={label} type="button" aria-label={`Remove filter: ${label}`} onClick={() => update(change)} className="store-chip flex min-h-10 items-center gap-2 rounded-[3px] bg-brand px-3 text-[15px] font-semibold text-white hover:bg-ink">
                   {label} <FaTimes aria-hidden="true" className="text-xs" />
                 </button>
               ))}
-              <button type="button" onClick={clearAll} className="min-h-8 px-2 text-sm underline hover:text-brand">Clear all</button>
+              <button type="button" onClick={clearAll} className="min-h-10 px-2 text-[15px] font-semibold underline underline-offset-4">Clear all</button>
             </div>
           )}
+          </div>
 
           {loading ? (
-            <div className={`mt-6 ${GRID}`}>
+            <div className="shop-grid">
               {Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)}
             </div>
           ) : visible.length > 0 ? (
-            <ul className={`mt-6 ${GRID}`}>
-              {visible.map((product) => (
-                <li key={product.id}>
-                  <ProductCard product={product} rating={ratings[product.id]} seller={names[product.sellerEmail]} />
+            <ul className="shop-grid">
+              {visible.map((product, index) => (
+                <li key={product.id} className={index === 0 && visible.length > 4 ? 'is-first' : ''}>
+                  <ProductCard product={product} rating={ratings[product.id]} seller={names[product.sellerEmail]} onAdd={add} adding={adding === product.id} />
                 </li>
               ))}
             </ul>
           ) : (
             <div className="py-16">
-              <h2 className="text-lg font-medium">{chips.length ? 'No products match these filters' : 'There are no products yet'}</h2>
+              <h2 className="text-5xl">{chips.length ? 'No products match these filters' : 'There are no products yet'}</h2>
               {chips.length > 0 && (
                 <>
-                  <p className="mt-1 text-neutral-600">Remove a filter above, or start again.</p>
-                  <button type="button" onClick={clearAll} className="mt-5 h-11 rounded bg-brand px-6 font-medium text-white hover:bg-brand-dark">
+                  <p className="mt-3 text-lg">Remove a filter above, or start again.</p>
+                  <button type="button" onClick={clearAll} className="tape-button mt-6">
                     Clear all filters
                   </button>
                 </>
@@ -193,13 +216,13 @@ export default function Products() {
 
       <Dialog open={drawerOpen} onClose={() => setDrawerOpen(false)} label="Filters" className="store-drawer bg-white">
         <div className="flex h-full flex-col">
-          <div className="flex items-center justify-between border-b border-neutral-200 py-3 pl-5 pr-3">
-            <h2 className="text-lg font-medium">Filters</h2>
+          <div className="flex items-center justify-between bg-tape py-3 pl-5 pr-3">
+            <h2 className="pt-1 text-4xl">Filters</h2>
             <button type="button" aria-label="Close filters" onClick={() => setDrawerOpen(false)} className="p-3"><FaTimes /></button>
           </div>
           <div className="flex-1 overflow-y-auto p-5">{filterPanel}</div>
           <div className="border-t border-neutral-200 p-4">
-            <button type="button" onClick={() => setDrawerOpen(false)} className="h-11 w-full rounded bg-brand font-medium text-white">
+            <button type="button" onClick={() => setDrawerOpen(false)} className="box-button w-full">
               Show {results.length} {results.length === 1 ? 'product' : 'products'}
             </button>
           </div>

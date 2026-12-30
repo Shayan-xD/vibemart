@@ -1,12 +1,58 @@
-/* Products page and product page */
-.store {
-  font-family: 'Roboto', system-ui, sans-serif;
-  color: #171717;
+:root {
+  --ink: #2A0050;
+  --box: #4B0082;
+  --tape: #FFD21F;
+  --lilac: #C7A8FF;
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
 }
+
+/* Every customer page and window */
+.store {
+  font-family: 'Barlow', system-ui, sans-serif;
+  color: var(--ink);
+}
+
+.store h1,
+.store h2,
+.store .display {
+  font-family: var(--display);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+}
+
+/* Buttons. Yellow is the main action, purple is the main action on yellow or light areas */
+.tape-button,
+.box-button,
+.line-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 3px;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 0.2s, background-color 0.2s, color 0.2s;
+}
+
+.tape-button { background: var(--tape); color: var(--ink); }
+.tape-button:hover { background: #FFE066; transform: translateY(-3px); }
+.box-button { background: var(--box); color: #fff; }
+.box-button:hover { background: #6A1FB0; transform: translateY(-3px); }
+.line-button { box-shadow: inset 0 0 0 2px #fff; color: #fff; }
+.line-button:hover { background: #fff; color: var(--ink); }
+.text-button { padding: 12px 4px; text-decoration: underline; text-underline-offset: 4px; }
+.text-button:hover { text-decoration-thickness: 2px; }
 
 .store :focus-visible {
   outline: 2px solid #4B0082;
   outline-offset: 2px;
+}
+
+.store .on-dark :focus-visible {
+  outline-color: #fff;
 }
 
 /* The navbar is fixed and its height changes with the screen, so it reports its own height */

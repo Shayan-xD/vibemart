@@ -7,7 +7,13 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        brand: { DEFAULT: '#4B0082', dark: '#380062', tint: '#F5F1F9' },
+        brand: { DEFAULT: '#4B0082', dark: '#380062', tint: '#F6F0FF' },
+        ink: '#2A0050',
+        tape: '#FFD21F',
+        lilac: '#C7A8FF',
+      },
+      fontFamily: {
+        display: ["'Barlow Condensed'", "'Arial Narrow'", 'sans-serif'],
       },
     },
   },

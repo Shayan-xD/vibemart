@@ -30,11 +30,11 @@ export default function ProfileMenu({ open, setOpen, openAccount, showToast }) {
       open={open}
       setOpen={setOpen}
       buttonLabel={`Account menu, ${name}`}
-      buttonClass="flex h-11 items-center gap-2 rounded px-2 text-sm font-medium hover:bg-neutral-100"
+      buttonClass="flex h-11 items-center gap-2 rounded-[3px] px-1.5 text-[15px] font-semibold hover:bg-brand-tint sm:px-2"
       button={
         <>
-          <span aria-hidden="true" className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-brand text-white">{name.trim()[0].toUpperCase()}</span>
-          <span className="max-w-[calc(100vw-250px)] truncate sm:max-w-[240px] lg:max-w-[150px] xl:max-w-[240px]">{name}</span>
+          <span aria-hidden="true" className="hidden h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-brand text-white sm:flex">{name.trim()[0].toUpperCase()}</span>
+          <span className="max-w-[calc(100vw-276px)] truncate sm:max-w-[240px] lg:max-w-[110px] xl:max-w-[200px]">{name}</span>
           <FaChevronDown aria-hidden="true" className="text-[10px] text-neutral-600" />
         </>
       }

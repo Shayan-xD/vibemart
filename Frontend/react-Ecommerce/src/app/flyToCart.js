@@ -16,10 +16,10 @@ const centre = (element) => {
 };
 
 // Moves a small copy of the product photo into the cart icon. Starts at the photo, or at `button`
-// when the photo is scrolled away. Resolves when it lands, or at once when motion is reduced.
-export async function flyToCart(button) {
+// when the photo is scrolled away. A page with many products passes the right photo itself. Resolves when it lands, or at once when motion is reduced.
+export async function flyToCart(button, ownPhoto) {
   const icon = document.querySelector('[data-cart-icon]');
-  const photos = [...document.querySelectorAll('[data-product-photo]')];
+  const photos = ownPhoto ? [ownPhoto] : [...document.querySelectorAll('[data-product-photo]')];
   const photo = photos.find(inView);
   const image = photo || photos.find((element) => element.complete && element.naturalWidth);
   if (reducedMotion() || !icon || !image || document.hidden) return;
@@ -34,7 +34,8 @@ export async function flyToCart(button) {
   const inner = document.createElement('img');
   inner.src = image.currentSrc || image.src;
   inner.alt = '';
-  inner.style.cssText = `width:${START_SIZE}px;height:${START_SIZE}px;max-width:none;margin:-${START_SIZE / 2}px;object-fit:contain;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgb(0 0 0 / .18);will-change:transform`;
+  const frame = inner.src.startsWith('blob:') ? '' : 'background:#fff;border-radius:3px;box-shadow:0 4px 16px rgb(0 0 0 / .18);'; // cut-out photos have no background
+  inner.style.cssText = `width:${START_SIZE}px;height:${START_SIZE}px;max-width:none;margin:-${START_SIZE / 2}px;object-fit:contain;${frame}will-change:transform`;
   outer.append(inner);
   document.body.append(outer);
 

@@ -62,16 +62,16 @@ export default function BuyBox({ product, seller, onLogin }) {
   };
 
   return (
-    <div className="rounded border border-neutral-300 p-5">
-      <p className="text-3xl font-medium text-brand">{formatPrice(product.price)}</p>
-      <p className={`mt-2 text-sm font-medium ${stock > 0 ? 'text-green-800' : 'text-red-700'}`}>
+    <div className="buy-box">
+      <p className="display buy-price">{formatPrice(product.price)}</p>
+      <p className={`mt-3 font-semibold ${stock > 0 ? '' : 'text-red-700'}`}>
         {stock > 0 ? `In stock: ${stock} available` : 'Out of stock'}
       </p>
 
       {stock > 0 && (
         <>
           <div className="mt-5 flex items-center justify-between">
-            <span id="quantity-label" className="text-sm">Quantity</span>
+            <span id="quantity-label" className="font-semibold">Quantity</span>
             <Stepper labelledBy="quantity-label" value={amount} max={stock} onChange={setQuantity} />
           </div>
 
@@ -79,34 +79,34 @@ export default function BuyBox({ product, seller, onLogin }) {
             type="button"
             onClick={addToCart}
             aria-disabled={state === 'adding'}
-            className={`mt-5 flex h-12 w-full items-center justify-center rounded font-medium text-white transition-colors duration-150 ${
-              state === 'added' ? 'bg-green-800' : state === 'adding' ? 'cursor-wait bg-brand/70' : 'bg-brand hover:bg-brand-dark'
+            className={`tape-button buy-button ${
+              state === 'added' ? 'is-added' : state === 'adding' ? 'cursor-wait opacity-70' : ''
             }`}
           >
             <span key={state} aria-live="polite" className="store-fade flex items-center gap-2">
               {state === 'added' && <FaCheck aria-hidden="true" />}
-              {{ idle: 'Add to Cart', adding: 'Adding...', added: 'Added to cart' }[state]}
+              {{ idle: 'Add to cart', adding: 'Adding...', added: 'Added to cart' }[state]}
             </span>
           </button>
         </>
       )}
 
       {needsLogin && !isAuthenticated && (
-        <p role="alert" className="store-fade mt-3 text-sm">
-          <button type="button" onClick={onLogin} className="font-medium text-brand underline">Log in</button> to add this to your cart.
+        <p role="alert" className="store-fade mt-3">
+          <button type="button" onClick={onLogin} className="font-semibold underline">Log in</button> to add this to your cart.
         </p>
       )}
-      {error && <p role="alert" className="store-fade mt-3 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="store-fade mt-3 font-semibold text-red-700">{error}</p>}
       {everAdded && isAuthenticated && (
-        <Link to="/cart" className="store-fade mt-3 flex h-11 items-center justify-center rounded border border-brand text-sm font-medium text-brand hover:bg-brand-tint">
+        <Link to="/cart" className="store-fade mt-3 flex h-[52px] items-center justify-center rounded-[3px] border-2 border-ink font-semibold hover:bg-ink hover:text-white">
           View cart
         </Link>
       )}
 
-      <dl className="mt-5 border-t border-neutral-200 pt-4 text-sm">
-        <dt className="text-neutral-600">Sold by</dt>
-        <dd className="mt-0.5 break-words font-medium">
-          <Link to={`/products?seller=${encodeURIComponent(product.sellerEmail)}`} className="text-brand hover:underline">
+      <dl className="mt-6 flex justify-between gap-4 border-t-2 border-ink/15 pt-4">
+        <dt>Sold by</dt>
+        <dd className="min-w-0 break-words text-right font-semibold">
+          <Link to={`/products?seller=${encodeURIComponent(product.sellerEmail)}`} className="underline underline-offset-4">
             {seller || product.sellerEmail}
           </Link>
         </dd>

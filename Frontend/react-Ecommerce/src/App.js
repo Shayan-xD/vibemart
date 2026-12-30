@@ -100,10 +100,10 @@ function AppContent() {
       )}
 
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/products" element={<Products />} />
+        <Route path="/" element={<Home openAccount={openAccount} />} />
+        <Route path="/products" element={<Products openAccount={openAccount} showToast={showToast} />} />
         <Route path="/reset-password" element={null} />
-        <Route path="/product/:id" element={<ProductDetailPage onLogin={() => openAccount('login')} />} />
+        <Route path="/product/:id" element={<ProductDetailPage openAccount={openAccount} showToast={showToast} />} />
         <Route path="/cart" element={<CartPage openAccount={openAccount} showToast={showToast} />} />
         <Route path="/orders" element={<OrderHistoryPage openAccount={openAccount} showToast={showToast} />} />
         <Route path="/orders/:orderId" element={<OrderDetailPage openAccount={openAccount} showToast={showToast} />} />
@@ -111,7 +111,7 @@ function AppContent() {
       </Routes>
 
       {/* Conditionally render Footer */}
-      {!isAdminDashboard && <Footer />}
+      {!isAdminDashboard && <Footer openAccount={openAccount} isLogin={isLogin} />}
 
       <AccountModal account={account} setAccount={setAccount} showToast={showToast} setAdminLogin={setAdminLogin} />
 
