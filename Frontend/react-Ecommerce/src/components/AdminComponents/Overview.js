@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { ORDER_STEPS, statusLabel } from '../../app/orders';
-import { PERIODS, clock, customersIn, inPeriod, money, plural, sumItems, totals } from '../../app/adminStats';
+import { LOW_STOCK, PERIODS, clock, customersIn, inPeriod, money, plural, sumItems, totals } from '../../app/adminStats';
 import { useAdmin } from './context';
 import { icons } from './icons';
 import { CountUp, PageHead, Photo, Segments, Table, toneOf } from './parts';
@@ -10,7 +10,6 @@ import { RingChart, TrendChart } from './charts';
 import { orderColumns } from './orderColumns';
 import StatCard from './StatCard';
 
-export const LOW_STOCK = 10;
 const STATUSES = [...ORDER_STEPS, 'cancelled', 'requires_action', 'failed'];
 const byNewest = (a, b) => (a.createdAt < b.createdAt ? 1 : -1);
 
@@ -18,7 +17,7 @@ export default function Overview() {
   const orders = useSelector((state) => state.orders.allOrders);
   const loadedAt = useSelector((state) => state.orders.allOrdersAt);
   const products = useSelector((state) => state.products.productList);
-  const { openOrder } = useAdmin();
+  const { open } = useAdmin();
   const navigate = useNavigate();
   const [period, setPeriod] = useState('week');
   const [measure, setMeasure] = useState('sales');
@@ -102,15 +101,15 @@ export default function Overview() {
             <h2>Latest orders</h2>
             <button type="button" className="adm-button" onClick={() => navigate('/adminDashboard/orders')}>See all orders</button>
           </div>
-          <Table columns={orderColumns.slice(0, 4)} rows={[...orders].sort(byNewest).slice(0, 8)} rowKey={(order) => order.orderId} onOpen={(order) => openOrder(order.orderId)} />
+          <Table columns={orderColumns.slice(0, 4)} rows={[...orders].sort(byNewest).slice(0, 8)} rowKey={(order) => order.orderId} onOpen={(order) => open('order', order.orderId)} />
         </section>
 
         <div>
           <section className="adm-card adm-pad adm-enter" style={{ '--order': 8 }}>
             <h2>To do</h2>
             <ul className="adm-todo" style={{ marginTop: 8 }}>
-              {todo.map(([number, text, open]) => (
-                <li key={text}><button type="button" className={number > 0 ? 'has-some' : ''} onClick={open}><b>{number}</b><span>{text}</span>{icons.chevronRight}</button></li>
+              {todo.map(([number, text, show]) => (
+                <li key={text}><button type="button" className={number > 0 ? 'has-some' : ''} onClick={show}><b>{number}</b><span>{text}</span>{icons.chevronRight}</button></li>
               ))}
             </ul>
           </section>

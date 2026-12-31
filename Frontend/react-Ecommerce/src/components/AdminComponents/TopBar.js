@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { isPaid, orderNumber } from '../../app/orders';
-import { clock, money, shortDate } from '../../app/adminStats';
+import { clock, money, shortDate, stockLevel } from '../../app/adminStats';
 import { useAdmin } from './context';
 import { icons } from './icons';
+import { Photo } from './parts';
 
 const READ_KEY = 'vibemart.admin.read';
 const loadRead = () => {
@@ -45,8 +46,9 @@ const moveFocus = (event) => {
 
 function Search() {
   const orders = useSelector((state) => state.orders.allOrders);
-  const { openOrder } = useAdmin();
-  const { box, open, setOpen } = useMenu();
+  const products = useSelector((state) => state.products.productList);
+  const { open } = useAdmin();
+  const { box, open: isOpen, setOpen } = useMenu();
   const [text, setText] = useState('');
   const input = useRef(null);
 
@@ -62,11 +64,17 @@ function Search() {
   }, []);
 
   const words = text.trim().toLowerCase().replace(/^#/, '');
-  const found = words ? orders.filter((order) => `${order.orderId} ${order.userEmail}`.toLowerCase().includes(words)).slice(0, 6) : [];
-  const pick = (orderId) => {
+  const has = (...parts) => parts.join(' ').toLowerCase().includes(words);
+  const groups = words ? [
+    ['Orders', 'order', orders.filter((order) => has(order.orderId, order.userEmail)).slice(0, 4)
+      .map((order) => [order.orderId, orderNumber(order.orderId), `${order.userEmail}, ${money(order.totalAmount)}`, <span className="adm-avatar">{icons.orders}</span>])],
+    ['Products', 'product', products.filter((product) => has(product.name, product.category)).slice(0, 4)
+      .map((product) => [product.id, product.name, `${money(product.price)}, ${product.stockQuantity} in stock`, <Photo src={product.image} />])],
+  ].filter(([, , found]) => found.length) : [];
+  const pick = (kind, id) => {
     setOpen(false);
     setText('');
-    openOrder(orderId);
+    open(kind, id);
   };
 
   return (
@@ -76,23 +84,23 @@ function Search() {
         ref={input}
         type="search"
         className="adm-input"
-        placeholder="Find an order"
-        aria-label="Find an order by number or email"
+        placeholder="Search"
+        aria-label="Search orders and products"
         autoComplete="off"
         value={text}
         onFocus={() => setOpen(true)}
         onChange={(event) => { setText(event.target.value); setOpen(true); }}
       />
       <kbd>Ctrl K</kbd>
-      {open && words && (
+      {isOpen && words && (
         <div className="adm-pop" style={{ left: 0, transformOrigin: 'top left' }}>
-          <h3>{found.length ? 'Orders' : 'Nothing found'}</h3>
-          {found.map((order) => (
-            <button key={order.orderId} type="button" className="adm-item" onClick={() => pick(order.orderId)}>
-              <span className="adm-avatar">{icons.orders}</span>
-              <span><b>{orderNumber(order.orderId)}</b><small>{order.userEmail}, {money(order.totalAmount)}</small></span>
-            </button>
-          ))}
+          {!groups.length && <h3>Nothing found</h3>}
+          {groups.map(([title, kind, found]) => [
+            <h3 key={title}>{title}</h3>,
+            ...found.map(([id, name, details, picture]) => (
+              <button key={kind + id} type="button" className="adm-item" onClick={() => pick(kind, id)}>{picture}<span><b>{name}</b><small>{details}</small></span></button>
+            )),
+          ])}
         </div>
       )}
     </div>
@@ -101,14 +109,30 @@ function Search() {
 
 function Alerts() {
   const orders = useSelector((state) => state.orders.allOrders);
-  const { openOrder } = useAdmin();
+  const products = useSelector((state) => state.products.productList);
+  const { open: openPanel } = useAdmin();
   const { box, open, setOpen } = useMenu();
   const [read, setRead] = useState(loadRead);
 
-  const alerts = orders
+  const orderAlerts = orders
     .filter((order) => ['confirmed', 'pending'].includes(order.status))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
-    .map((order) => ({ key: `${order.orderId}:${order.status}`, order, paid: isPaid(order) }));
+    .map((order) => {
+      const paid = isPaid(order);
+      return {
+        key: `${order.orderId}:${order.status}`, kind: 'order', id: order.orderId, icon: paid ? 'checkCircle' : 'clock',
+        title: `Order ${orderNumber(order.orderId)} ${paid ? 'is paid' : "isn't paid yet"}`,
+        details: `${money(order.totalAmount)}, ${shortDate(order.createdAt)}, ${clock(order.createdAt)}`,
+      };
+    });
+  const stockAlerts = products
+    .filter((product) => stockLevel(product) !== 'in')
+    .map((product) => ({
+      key: `stock-${product.id}:${stockLevel(product)}`, kind: 'product', id: product.id, icon: 'products',
+      title: `${product.name} is ${product.stockQuantity < 1 ? 'sold out' : 'low in stock'}`,
+      details: product.stockQuantity < 1 ? 'Shoppers can\'t buy it now' : `${product.stockQuantity} left`,
+    }));
+  const alerts = [...stockAlerts, ...orderAlerts];
   const unread = alerts.filter((alert) => !read.includes(alert.key));
   const markRead = (keys) => {
     const next = [...new Set([...read, ...keys])].filter((key) => alerts.some((alert) => alert.key === key));
@@ -129,16 +153,11 @@ function Alerts() {
             {unread.length > 0 && <button type="button" className="adm-button" style={{ height: 32 }} onClick={() => markRead(alerts.map((alert) => alert.key))}>Mark all as read</button>}
           </header>
           <div className="adm-scroll">
-            {alerts.length === 0 && <p className="adm-soft" style={{ padding: 12 }}>No orders need your attention.</p>}
-            {alerts.map(({ key, order, paid }) => (
-              <button
-                key={key}
-                type="button"
-                className={`adm-item ${read.includes(key) ? '' : 'is-unread'}`}
-                onClick={() => { markRead([key]); setOpen(false); openOrder(order.orderId); }}
-              >
-                <span className="adm-avatar">{paid ? icons.checkCircle : icons.clock}</span>
-                <span><b>Order {orderNumber(order.orderId)} {paid ? 'is paid' : "isn't paid yet"}</b><small>{money(order.totalAmount)}, {shortDate(order.createdAt)}, {clock(order.createdAt)}</small></span>
+            {alerts.length === 0 && <p className="adm-soft" style={{ padding: 12 }}>Nothing needs your attention.</p>}
+            {alerts.map(({ key, kind, id, icon, title, details }) => (
+              <button key={key} type="button" className={`adm-item ${read.includes(key) ? '' : 'is-unread'}`} onClick={() => { markRead([key]); setOpen(false); openPanel(kind, id); }}>
+                <span className="adm-avatar">{icons[icon]}</span>
+                <span><b>{title}</b><small>{details}</small></span>
               </button>
             ))}
           </div>

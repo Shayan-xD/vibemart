@@ -20,4 +20,8 @@ public class CloudinaryService {
                 ObjectUtils.asMap("resource_type", "auto"));
         return uploadResult.get("url").toString(); // return image URL
     }
+
+    public String uploadImage(byte[] image) throws IOException {
+        return cloudinary.uploader().upload(image, ObjectUtils.asMap("resource_type", "image")).get("secure_url").toString();
+    }
 }

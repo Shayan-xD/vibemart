@@ -2,19 +2,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useLocation } from 'react-router-dom';
 import { fetchAllOrders } from '../../features/orderSlice';
+import { fetchProducts } from '../../features/productSlice';
 import { fetchSellers } from '../../features/sellerSlice';
 import { usePolling } from '../../app/usePolling';
 import { AdminContext } from './context';
 import { Empty, Loading } from './parts';
-import { OldProducts, OldSellers } from './OldScreens';
 import OrderPanel from './OrderPanel';
 import Orders from './Orders';
 import Overview from './Overview';
+import ProductPanel from './ProductPanel';
+import Products from './Products';
+import SellerPanel from './SellerPanel';
+import Sellers from './Sellers';
 import Sidebar from './Sidebar';
 import Toasts from './Toasts';
 import TopBar from './TopBar';
 
-const PAGES = { '': Overview, orders: Orders, products: OldProducts, sellers: OldSellers };
+const PAGES = { '': Overview, orders: Orders, products: Products, sellers: Sellers };
+const PANELS = { order: OrderPanel, product: ProductPanel, seller: SellerPanel };
 const MINI_KEY = 'vibemart.admin.mini';
 
 function useToasts() {
@@ -37,13 +42,16 @@ export default function AdminShell({ theme, onTheme, onLogout }) {
   const error = useSelector((state) => state.orders.allOrdersError);
   const [mini, setMini] = useState(() => localStorage.getItem(MINI_KEY) === 'yes');
   const [menuOpen, setMenuOpen] = useState(false); // small screens only
-  const [orderId, setOrderId] = useState(null);
+  const [panel, setPanel] = useState(null); // [kind, id]
   const [toasts, toast] = useToasts();
 
   useEffect(() => {
     dispatch(fetchAllOrders());
     dispatch(fetchSellers());
   }, [dispatch]);
+  useEffect(() => {
+    if (section === '' || section === 'products') dispatch(fetchProducts());
+  }, [dispatch, section]);
   usePolling(() => dispatch(fetchAllOrders()), true);
 
   useEffect(() => {
@@ -53,8 +61,9 @@ export default function AdminShell({ theme, onTheme, onLogout }) {
     return () => document.removeEventListener('keydown', escape);
   }, [section]);
 
-  const context = useMemo(() => ({ theme, toast, openOrder: setOrderId }), [theme, toast]);
-  const closeOrder = useCallback(() => setOrderId(null), []);
+  const context = useMemo(() => ({ theme, toast, open: (kind, id) => setPanel([kind, id]) }), [theme, toast]);
+  const closePanel = useCallback(() => setPanel(null), []);
+  const OpenPanel = panel && PANELS[panel[0]];
 
   const toggleMenu = () => {
     if (window.innerWidth <= 900) {
@@ -92,7 +101,7 @@ export default function AdminShell({ theme, onTheme, onLogout }) {
           <main>{content}</main>
         </div>
       </div>
-      {orderId && <OrderPanel key={orderId} orderId={orderId} onClose={closeOrder} />}
+      {panel && <OpenPanel key={panel.join()} id={panel[1]} onClose={closePanel} />}
       <Toasts toasts={toasts} />
     </AdminContext.Provider>
   );

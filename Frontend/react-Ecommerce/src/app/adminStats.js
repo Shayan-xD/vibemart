@@ -1,6 +1,9 @@
 // Figures for the admin panel, worked out from the real orders
 import { countItems, isPaid } from './orders';
 
+export const LOW_STOCK = 10;
+export const stockLevel = ({ stockQuantity }) => (stockQuantity < 1 ? 'out' : stockQuantity < LOW_STOCK ? 'low' : 'in');
+
 export const PERIODS = {
   day: { label: 'Today', current: 'Today', previous: 'Yesterday', before: 'all day yesterday' },
   week: { label: '7 days', current: 'Last 7 days', previous: 'Period before', before: 'in the 7 days before', days: 7 },

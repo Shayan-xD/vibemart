@@ -13,4 +13,6 @@ public interface ProductService {
     void increaseProductQuantity(Long productId, int quantity); // Add this line
     List<ProductResponseDTO> getAllProducts();
     ProductResponseDTO getProductById(Long id);
+
+    void check(ProductDTO productDTO);
 }

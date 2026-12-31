@@ -25,6 +25,11 @@ export default function useForm({ initial, rules = {}, onSubmit }) {
     },
   });
 
+  const setValue = (name, value) => {
+    setValues((current) => ({ ...current, [name]: value }));
+    if (errors[name]) setErrors((current) => ({ ...current, [name]: check(name, value) }));
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (submitting.current) return;
@@ -53,5 +58,5 @@ export default function useForm({ initial, rules = {}, onSubmit }) {
     }
   };
 
-  return { field, handleSubmit, busy, formError };
+  return { field, values, errors, setValue, handleSubmit, busy, formError };
 }

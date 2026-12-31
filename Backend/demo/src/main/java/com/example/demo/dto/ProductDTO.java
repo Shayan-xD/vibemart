@@ -11,6 +11,7 @@ public class ProductDTO {
     private String image;
     private List<String> lifestyleImages;
     private int stockQuantity;
+    private Integer stockBefore; // the stock the admin saw when the form opened
     private String feature;
     private String description;
     private String sellerEmail;
@@ -92,4 +93,7 @@ public class ProductDTO {
     public void setSellerEmail(String sellerEmail) {
         this.sellerEmail = sellerEmail;
     }
+
+    public Integer getStockBefore() { return stockBefore; }
+    public void setStockBefore(Integer stockBefore) { this.stockBefore = stockBefore; }
 }

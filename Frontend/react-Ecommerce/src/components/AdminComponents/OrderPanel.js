@@ -52,7 +52,7 @@ function PackingSlip({ order, onDone }) {
   );
 }
 
-export default function OrderPanel({ orderId, onClose }) {
+export default function OrderPanel({ id: orderId, onClose }) {
   const dispatch = useDispatch();
   const { toast } = useAdmin();
   const order = useSelector((state) => state.orders.allOrders.find((one) => one.orderId === orderId));

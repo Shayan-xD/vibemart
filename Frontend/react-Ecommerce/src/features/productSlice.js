@@ -1,7 +1,7 @@
-//Correctly working for the fetching, adding and deleting
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { adminApi } from '../app/adminApi';
+import { apiError } from '../app/apiError';
 
 const initialState = {
   productList: [],
@@ -15,119 +15,43 @@ const API_BASE_URL = 'http://localhost:8080/api/products';
 // In your fetchProducts thunk
 export const fetchProducts = createAsyncThunk(
   'products/fetchProducts',
-  async (_, { rejectWithValue, getState }) => {
+  async (force, { rejectWithValue, getState }) => {
     try {
       const state = getState();
       const lastFetch = state.products.lastFetch;
 
       // Skip fetch if within 5 seconds
-      if (lastFetch && Date.now() - lastFetch < 5000) {
-        console.log('Skipping fetch - too recent');
+      if (!force && lastFetch && Date.now() - lastFetch < 5000) {
         return state.products.productList; // Return current products
       }
-
-      console.log('fetchProducts: Sending request to GET /api/products/all');
       const response = await axios.get(`${API_BASE_URL}/all`);
-      console.log('fetchProducts: API response', response.data);
       return response.data;
     } catch (error) {
-      console.error('fetchProducts: Error', error.response?.data || error.message);
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch products');
     }
   }
 );
 
-// Async thunk for AddProduct
-export const AddProduct = createAsyncThunk(
-  'products/addProduct',
-  async (product, { rejectWithValue }) => {
-    try {
-      console.log('AddProduct: Input product payload', JSON.stringify(product, null, 2));
-      
-      // Prepare payload matching ProductDTO
-      const payload = {
-        name: product.name,
-        category: product.category,
-        subCategory: product.subCategory,
-        price: product.price, // String, e.g., "499.00"
-        image: product.image, // Base64 string
-        lifestyleImages: product.lifestyleImages, // Array of base64 strings
-        stockQuantity: parseInt(product.stockQuantity, 10),
-        feature: product.feature,
-        description: product.description,
-        sellerEmail: product.sellerEmail
-      };
-      
-      console.log('AddProduct: Final payload being sent', JSON.stringify({
-        ...payload,
-        image: payload.image ? `${payload.image.substring(0, 50)}...` : 'empty',
-        lifestyleImages: payload.lifestyleImages ? `Array(${payload.lifestyleImages.length})` : 'empty'
-      }, null, 2));
+// The three below are for the admin only
+const withId = (product) => ({ ...product, _id: String(product.id) });
 
-      console.log("Seller Email : ",payload.sellerEmail);
-      
-      console.log('AddProduct: Sending payload to POST /api/products/add');
-      const response = await adminApi.post('/products/add', payload, {
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      console.log('AddProduct: API response', response.data);
-      return { ...response.data, _id: response.data.id.toString() }; // Map id to _id as string
-    } catch (error) {
-      console.error('AddProduct: Full error details', error);
-      console.error('AddProduct: Error response', error.response);
-      return rejectWithValue(error.response?.data?.message || 'Failed to add product');
-    }
+export const saveProduct = createAsyncThunk('products/save', async ({ id, ...product }, { rejectWithValue }) => {
+  try {
+    const { data } = await (id ? adminApi.put(`/products/update/${id}`, product) : adminApi.post('/products/add', product));
+    return withId(data);
+  } catch (error) {
+    return rejectWithValue(apiError(error, 'The product was not saved. Try again.'));
   }
-);
+});
 
-// Async thunk for DeleteProduct
-export const DeleteProduct = createAsyncThunk(
-  'products/deleteProduct',
-  async (id, { rejectWithValue }) => {
-    try {
-      console.log('DeleteProduct: Sending request to DELETE /api/products/delete/' + id);
-      await adminApi.delete(`/products/delete/${id}`);
-      console.log('DeleteProduct: Product deleted', id);
-      return id;
-    } catch (error) {
-      console.error('DeleteProduct: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to delete product');
-    }
+export const deleteProduct = createAsyncThunk('products/delete', async (id, { rejectWithValue }) => {
+  try {
+    await adminApi.delete(`/products/delete/${id}`);
+    return id;
+  } catch (error) {
+    return rejectWithValue(apiError(error, 'The product was not deleted. Try again.'));
   }
-);
-
-// Async thunk for UpdateProduct
-export const UpdateProduct = createAsyncThunk(
-  'products/updateProduct',
-  async ({ id, product }, { rejectWithValue }) => {
-    try {
-      // Prepare payload matching ProductDTO
-      const payload = {
-        name: product.name,
-        category: product.category,
-        subCategory: product.subCategory,
-        price: product.price, // String, e.g., "499.00"
-        image: product.image, // Base64 string or URL
-        lifestyleImages: product.lifestyleImages, // Array of base64 strings or URLs
-        stockQuantity: parseInt(product.stockQuantity, 10),
-        feature: product.feature,
-        description: product.description,
-        sellerEmail: product.sellerEmail
-      };
-      console.log('UpdateProduct: Sending payload to PUT /api/products/update/' + id, payload);
-      const response = await adminApi.put(`/products/update/${id}`, payload);
-      console.log('UpdateProduct: API response', response.data);
-      return { ...response.data, _id: response.data.id.toString() }; // Map id to _id as string
-    } catch (error) {
-      console.error('UpdateProduct: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to update product');
-    }
-  }
-);
-
+});
 
 const productSlice = createSlice({
   name: 'products',
@@ -138,10 +62,6 @@ const productSlice = createSlice({
       const { productId, quantity } = action.payload;
       const product = state.productList.find((item) => Number(item.id) === Number(productId));
       if (product) product.stockQuantity = Math.max(0, product.stockQuantity - quantity);
-    },
-    resetProductStatus(state) {
-      state.status = 'idle';
-      state.error = null;
     }
   },
   extraReducers: (builder) => {
@@ -149,7 +69,6 @@ const productSlice = createSlice({
     builder
       .addCase(fetchProducts.pending, (state) => {
         state.status = 'loading';
-        console.log('fetchProducts: Pending');
       })
       // Update the fulfilled case
       .addCase(fetchProducts.fulfilled, (state, action) => {
@@ -167,66 +86,19 @@ const productSlice = createSlice({
       .addCase(fetchProducts.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.payload;
-        console.log('fetchProducts: Rejected with error', action.payload);
       })
-      // Handle AddProduct
-      .addCase(AddProduct.pending, (state) => {
-        state.status = 'loading';
-        console.log('AddProduct: Pending');
+      .addCase(saveProduct.fulfilled, (state, action) => {
+        const index = state.productList.findIndex((product) => product.id === action.payload.id);
+        if (index === -1) state.productList.push(action.payload);
+        else state.productList[index] = action.payload;
       })
-      .addCase(AddProduct.fulfilled, (state, action) => {
-        console.log('AddProduct: Fulfilled with payload', action.payload);
-        const { _id } = action.payload;
-        const exists = state.productList.some(product => product._id === _id);
-        if (exists) {
-          state.error = "Product already exists";
-          state.status = 'failed';
-          console.log('AddProduct: Product already exists', _id);
-          return;
-        }
-        state.productList.push(action.payload);
-        state.status = 'succeeded';
-      })
-      .addCase(AddProduct.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload;
-        console.log('AddProduct: Rejected with error', action.payload);
-      })
-      // Handle DeleteProduct
-      .addCase(DeleteProduct.pending, (state) => {
-        state.status = 'loading';
-      })
-      .addCase(DeleteProduct.fulfilled, (state, action) => {
-        state.productList = state.productList.filter(
-          product => product._id !== action.payload
-        );
-        state.status = 'succeeded';
-      })
-      .addCase(DeleteProduct.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload;
-      })
-      // Handle UpdateProduct
-      .addCase(UpdateProduct.pending, (state) => {
-        state.status = 'loading';
-      })
-      .addCase(UpdateProduct.fulfilled, (state, action) => {
-        const index = state.productList.findIndex(
-          product => product._id === action.payload._id
-        );
-        if (index !== -1) {
-          state.productList[index] = action.payload;
-        }
-        state.status = 'succeeded';
-      })
-      .addCase(UpdateProduct.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload;
+      .addCase(deleteProduct.fulfilled, (state, action) => {
+        state.productList = state.productList.filter((product) => product.id !== action.payload);
       });
   }
 });
 
-export const { resetProductStatus, stockMoved } = productSlice.actions;
+export const { stockMoved } = productSlice.actions;
 
 export const selectAllProducts = state => state.products.productList;
 export const selectProductStatus = state => state.products.status;

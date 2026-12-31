@@ -1,5 +1,5 @@
 // Building blocks shared by the admin pages
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { photo } from '../../app/catalog';
 import { useMediaQuery } from '../../app/useMediaQuery';
 import { statusLabel } from '../../app/orders';
@@ -119,7 +119,7 @@ export function Table({ columns, rows, rowKey, onOpen, sort, onSort }) {
         <tbody>
           {rows.map((row, index) => (
             <tr key={rowKey(row)} className="adm-row" style={{ '--order': index }} onClick={() => onOpen(row)}>
-              {columns.map((column) => <td key={column.key} className={classes(column)} data-l={column.unit}>{column.cell(row)}</td>)}
+              {columns.map((column) => <td key={column.key} className={classes(column)} data-l={typeof column.unit === 'function' ? column.unit(row) : column.unit}>{column.cell(row)}</td>)}
             </tr>
           ))}
         </tbody>
@@ -147,8 +147,8 @@ export function Pages({ page, size, total, onChange }) {
   );
 }
 
-// Slides in from the right. The browser's own dialog keeps the focus inside and closes it with Escape.
-export function Panel({ title, subtitle, footer, onClose, children }) {
+// The browser's own dialog keeps the focus inside and closes with Escape
+function useDialog(onClose) {
   const dialog = useRef(null);
   const [leaving, setLeaving] = useState(false);
   const calm = useCalm();
@@ -169,22 +169,67 @@ export function Panel({ title, subtitle, footer, onClose, children }) {
     return () => clearTimeout(timer);
   }, [leaving, calm, onClose]);
 
-  const close = () => setLeaving(true);
+  const close = useCallback(() => setLeaving(true), []);
+  const onCancel = (event) => {
+    if (event.target !== dialog.current) return; // for example a closed file picker
+    event.preventDefault();
+    close();
+  };
+  return { dialog, leaving, close, onCancel };
+}
+
+// Slides in from the right. `children` and `footer` can be functions that get close().
+// A panel with a form does not close by a click beside it, so nothing typed is lost by accident.
+export function Panel({ title, subtitle, footer, form, onClose, children }) {
+  const { dialog, leaving, close, onCancel } = useDialog(onClose);
+  const show = (part) => (typeof part === 'function' ? part(close) : part);
   return (
     <dialog
       ref={dialog}
       className={`adm-panel ${leaving ? 'is-leaving' : ''}`}
       aria-label={title}
-      onCancel={(event) => { event.preventDefault(); close(); }}
-      onMouseDown={(event) => { if (event.target === dialog.current && event.clientX < dialog.current.getBoundingClientRect().left) close(); }}
+      onCancel={onCancel}
+      onMouseDown={(event) => { if (!form && event.target === dialog.current && event.clientX < dialog.current.getBoundingClientRect().left) close(); }}
     >
       <header>
         <div><h2>{title}</h2><small>{subtitle}</small></div>
         <button type="button" className="adm-icon-button" aria-label="Close" onClick={close}>{icons.close}</button>
       </header>
-      <div className="adm-panel-body">{children}</div>
-      {footer && <footer>{footer}</footer>}
+      <div className="adm-panel-body">{show(children)}</div>
+      {footer && <footer>{show(footer)}</footer>}
     </dialog>
+  );
+}
+
+// Asks before something is deleted. `onConfirm` returns a promise.
+export function Confirm({ title, children, action, keep, onConfirm, onClose }) {
+  const { dialog, leaving, close, onCancel } = useDialog(onClose);
+  const [busy, setBusy] = useState(false);
+  const confirm = async () => {
+    setBusy(true);
+    if (!(await onConfirm())) setBusy(false);
+  };
+  return (
+    <dialog ref={dialog} className={`adm-confirm ${leaving ? 'is-leaving' : ''}`} aria-label={title} onCancel={onCancel}>
+      <h2>{title}</h2>
+      <p>{children}</p>
+      <div className="adm-actions">
+        <button type="button" className="adm-button" onClick={close}>{keep}</button>
+        <button type="button" className="adm-button adm-danger" disabled={busy} onClick={confirm}>{icons.trash}{action}</button>
+      </div>
+    </dialog>
+  );
+}
+
+// `field` comes from useForm
+export function Field({ label, field, wide, as: Tag = 'input', children, ...props }) {
+  const { error, ...input } = field;
+  return (
+    <label className={`${wide ? 'adm-wide' : ''} ${error ? 'is-bad' : ''}`}>
+      {label}
+      <Tag className="adm-input" aria-invalid={Boolean(error)} {...input} {...props}>{children}</Tag>
+      <span className="adm-error" role={error ? 'alert' : undefined}>{error}</span>
+    </label>
   );
 }
 

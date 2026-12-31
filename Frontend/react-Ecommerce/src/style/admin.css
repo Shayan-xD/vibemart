@@ -753,6 +753,9 @@
 }
 
 /* Small parts the mockup did not need */
+.adm .adm-form .adm-alert { margin-top: 0; }
+.adm .adm-form select:disabled { opacity: .55; }
+.adm .adm-form .is-bad .adm-photos label { border-color: var(--bad); }
 .adm .adm-toasts .is-bad-news svg { color: var(--bad); }
 .adm .adm-toasts .is-bad-news::after { background: var(--bad); }
 .adm .adm-soft { color: var(--soft); }
@@ -764,8 +767,6 @@
 .adm .adm-latest { overflow: hidden; }
 .adm .adm-clip { overflow: hidden; }
 .adm address, .adm-slip address { font-style: normal; }
-.adm.adm-old { min-height: 0; padding: 20px; overflow-x: auto; background: var(--surface); }
-.adm.adm-old button.text-white { color: #fff; }
 .adm .adm-brand img { max-width: none; }
 .adm .adm-fill { display: flex; flex-direction: column; }
 .adm .adm-fill .adm-chart { flex: 1; }
