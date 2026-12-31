@@ -67,6 +67,15 @@ public class TokenService {
         return own;
     }
 
+    // The email of the shopper who is looking, or null for a guest
+    public String viewer(String authorization) {
+        try {
+            return requireUser(authorization).getEmail();
+        } catch (ResponseStatusException e) {
+            return null;
+        }
+    }
+
     public void requireOwner(String authorization, Long userId) {
         if (!requireUser(authorization).getId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change your own account.");

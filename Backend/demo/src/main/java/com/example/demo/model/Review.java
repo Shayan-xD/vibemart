@@ -39,6 +39,7 @@ public class Review {
     private int comments;
 
     private int helpful;
+    private Boolean hidden; // set by the admin, empty on older reviews
 
     @ElementCollection
     @CollectionTable(name = "review_liked_by", joinColumns = @JoinColumn(name = "review_id"))
@@ -200,5 +201,13 @@ public class Review {
 
     public void setMarkedHelpfulBy(List<String> markedHelpfulBy) {
         this.markedHelpfulBy = markedHelpfulBy;
+    }
+
+    public boolean isHidden() {
+        return Boolean.TRUE.equals(hidden);
+    }
+
+    public void setHidden(boolean hidden) {
+        this.hidden = hidden;
     }
 }

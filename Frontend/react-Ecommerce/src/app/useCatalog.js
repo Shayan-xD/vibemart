@@ -12,8 +12,12 @@ export function useCatalog() {
   const reviews = useSelector((state) => state.reviews.reviews);
   const sellers = useSelector((state) => state.sellerList.sellerList);
 
+  const viewer = useSelector((state) => state.users.logInEmail);
+
   useEffect(() => {
-    dispatch(fetchReviews());
+    dispatch(fetchReviews(viewer));
+  }, [dispatch, viewer]);
+  useEffect(() => {
     dispatch(fetchSellers());
   }, [dispatch]);
 

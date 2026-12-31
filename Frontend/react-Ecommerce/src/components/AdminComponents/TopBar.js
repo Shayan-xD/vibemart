@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { isPaid, orderNumber } from '../../app/orders';
-import { clock, money, shortDate, stockLevel } from '../../app/adminStats';
+import { useCustomers } from '../../app/customers';
+import { clock, money, plural, shortDate, stockLevel } from '../../app/adminStats';
 import { useAdmin } from './context';
 import { icons } from './icons';
-import { Photo } from './parts';
+import { Avatar, Photo } from './parts';
 
 const READ_KEY = 'vibemart.admin.read';
 const loadRead = () => {
@@ -47,6 +48,7 @@ const moveFocus = (event) => {
 function Search() {
   const orders = useSelector((state) => state.orders.allOrders);
   const products = useSelector((state) => state.products.productList);
+  const customers = useCustomers();
   const { open } = useAdmin();
   const { box, open: isOpen, setOpen } = useMenu();
   const [text, setText] = useState('');
@@ -70,6 +72,8 @@ function Search() {
       .map((order) => [order.orderId, orderNumber(order.orderId), `${order.userEmail}, ${money(order.totalAmount)}`, <span className="adm-avatar">{icons.orders}</span>])],
     ['Products', 'product', products.filter((product) => has(product.name, product.category)).slice(0, 4)
       .map((product) => [product.id, product.name, `${money(product.price)}, ${product.stockQuantity} in stock`, <Photo src={product.image} />])],
+    ['Customers', 'customer', customers.filter((customer) => has(customer.name, customer.email, customer.city)).slice(0, 3)
+      .map((customer) => [customer.id, customer.name || customer.email, `${customer.email}, ${plural(customer.orders.length, 'order')}`, <Avatar name={customer.name || customer.email} />])],
   ].filter(([, , found]) => found.length) : [];
   const pick = (kind, id) => {
     setOpen(false);
@@ -85,7 +89,7 @@ function Search() {
         type="search"
         className="adm-input"
         placeholder="Search"
-        aria-label="Search orders and products"
+        aria-label="Search orders, products and customers"
         autoComplete="off"
         value={text}
         onFocus={() => setOpen(true)}

@@ -1,5 +1,7 @@
 package com.example.demo.service.impl;
 
+import java.util.List;
+import com.example.demo.dto.CustomerDTO;
 import com.example.demo.dto.UserDTO;
 import com.example.demo.dto.UserResponseDTO;
 import com.example.demo.mapper.UserMapper;
@@ -140,5 +142,14 @@ public class UserServiceImpl implements UserService {
 
     private static boolean isHashed(String stored) {
         return stored.matches("\\$2[aby]\\$\\d{2}\\$.{53}");
+    }
+
+    @Override
+    public List<CustomerDTO> getCustomers() {
+        return userRepository.findAll().stream().map(user -> {
+            ShippingAddress address = user.getShippingAddress();
+            return new CustomerDTO(user.getId(), user.getName(), user.getEmail(),
+                    address == null ? null : address.getCity(), address == null ? null : address.getCountry());
+        }).toList();
     }
 }

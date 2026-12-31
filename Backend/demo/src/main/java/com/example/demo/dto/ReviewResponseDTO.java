@@ -19,6 +19,7 @@ public class ReviewResponseDTO {
     private int likes;
     private int comments;
     private int helpful;
+    private boolean hidden;
     private List<String> likedBy;
     private List<String> markedHelpfulBy;
 
@@ -170,5 +171,13 @@ public class ReviewResponseDTO {
 
     public void setMarkedHelpfulBy(List<String> markedHelpfulBy) {
         this.markedHelpfulBy = markedHelpfulBy;
+    }
+
+    public boolean isHidden() {
+        return hidden;
+    }
+
+    public void setHidden(boolean hidden) {
+        this.hidden = hidden;
     }
 }

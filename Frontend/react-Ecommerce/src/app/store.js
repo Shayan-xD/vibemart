@@ -6,6 +6,7 @@ import reviewSlice from '../features/reviewSlice'
 import orderSlice from '../features/orderSlice'
 import notificationSlice from '../features/notificationSlice'
 import sellerSlice from '../features/sellerSlice'
+import adminSlice from '../features/adminSlice'
 
 export const store = configureStore({
   reducer : {
@@ -15,6 +16,7 @@ export const store = configureStore({
     reviews : reviewSlice,
     orders : orderSlice,
     notifications : notificationSlice,
-    sellerList : sellerSlice
+    sellerList : sellerSlice,
+    admin : adminSlice
   }
 })

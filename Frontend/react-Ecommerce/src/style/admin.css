@@ -753,6 +753,19 @@
 }
 
 /* Small parts the mockup did not need */
+.adm .adm-product > span:last-child:not(.adm-avatar) { min-width: 0; overflow-wrap: anywhere; }
+.adm .adm-orders button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 11px 10px; border-radius: 9px; transition: background-color .18s; }
+.adm .adm-orders button:hover, .adm .adm-orders button:focus-visible { background: var(--raised); }
+.adm .adm-orders b { font-weight: 600; }
+.adm .adm-orders small { display: block; }
+.adm .adm-rating { display: inline-flex; align-items: center; gap: 5px; }
+.adm .adm-rating svg { width: 17px; height: 17px; color: var(--status-pending); }
+.adm .adm-hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.adm .adm-text { display: block; max-width: 300px; }
+.adm .adm-text .adm-link { text-align: left; }
+.adm .adm-text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm .adm-pair { display: flex; align-items: center; gap: 12px; }
+.adm .adm-review { white-space: pre-line; overflow-wrap: anywhere; }
 .adm .adm-form .adm-alert { margin-top: 0; }
 .adm .adm-form select:disabled { opacity: .55; }
 .adm .adm-form .is-bad .adm-photos label { border-color: var(--bad); }

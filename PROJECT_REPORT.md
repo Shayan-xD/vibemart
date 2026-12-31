@@ -267,6 +267,8 @@ Embedded parts with no table of their own: `CartItem` (stored in `cart_items`), 
 | POST `/{id}/like` | Like or unlike | Buyer |
 | POST `/{id}/helpful` | Mark or unmark helpful | Buyer |
 
+**Admin** (`/api/admin`): POST `/login`, GET `/customers`, GET `/reviews` (hidden ones included), PATCH `/reviews/{id}?hidden=`, DELETE `/reviews/{id}`. Admin token needed, except for the login. The public review lists leave out hidden reviews and other shoppers' emails.
+
 **Sellers** (`/api/sellers`): GET `/`, GET `/{id}` (not used), POST `/`, PUT `/{id}`, DELETE `/{id}`. All meant for Admin.
 
 **Notifications** (`/api/notifications`): POST `/`, GET `/user/{email}`, PATCH `/{id}/read`, PATCH `/user/{email}/read-all`, DELETE `/{id}`, DELETE `/user/{email}`. Meant for the owner. **The frontend calls none of them.**
@@ -303,7 +305,7 @@ Other points:
 | `/cart` | `CartComponents/Cart.js` (also checkout and payment) |
 | `/orders` | `OrderComponent/OrderHistoryPage.js` |
 | `/orders/:orderId` | `OrderComponent/OrderDetailPage.js` |
-| `/adminDashboard` | `AdminComponents/AdminDashboard.js` |
+| `/adminDashboard/*` | `AdminComponents/AdminPanel.js` (login) and `AdminShell.js` (overview, orders, products, customers, sellers, reviews, reports) |
 
 Login and signup are popups, not routes. The code still links to `/login` and `/forgot-password`, which **do not exist**. There is no "not found" page.
 
@@ -334,7 +336,9 @@ Redux is not saved, so **refreshing the page logs the user out** even though the
 | Navbar | PATCH `/users/{id}/name-address` |
 | Cart and checkout | GET, PUT, DELETE cart; GET products; PATCH stock; PUT `/users/{id}`; POST `/orders`; POST `/payments/create-intent`; GET `/orders/user/{email}`; Stripe directly |
 | Order history and detail | GET `/orders/user/{email}`, DELETE `/orders/{id}` |
-| Admin analytics | GET sellers, GET `/orders/getAllOrders` |
+| Admin overview and reports | GET sellers, GET products, GET `/orders/getAllOrders` |
+| Admin customers | GET `/admin/customers`, GET `/orders/getAllOrders` |
+| Admin reviews | GET `/admin/reviews`, PATCH and DELETE `/admin/reviews/{id}` |
 | Admin products | GET, POST, PUT, DELETE products |
 | Admin sellers | POST, PUT, DELETE sellers |
 | Admin orders | GET all orders, GET products, PATCH order status |
@@ -382,7 +386,7 @@ pending -> confirmed -> processing -> shipped -> delivered
    +-> failed / requires_action   (set by the webhook)
 ```
 
-1. The admin picks the next status in `ViewOrders.js`.
+1. The admin picks the next status in `AdminComponents/OrderPanel.js`.
 2. PATCH `/api/orders/{id}/status` reaches `OrderServiceImpl.updateOrderStatus`, which allows only the next step and only for paid orders.
 3. The `orders` row is updated.
 

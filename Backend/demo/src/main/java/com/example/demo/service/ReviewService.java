@@ -13,4 +13,11 @@ public interface ReviewService {
     ReviewResponseDTO markHelpful(Long id, String userEmail);
     List<ReviewResponseDTO> getReviewsByProductId(Long productId);
     public List<ReviewResponseDTO> getAllReviews();
+
+    // For the admin panel, hidden reviews included
+    List<ReviewResponseDTO> getAllReviewsForAdmin();
+
+    ReviewResponseDTO setHidden(Long id, boolean hidden);
+
+    void deleteReviewAsAdmin(Long id);
 }

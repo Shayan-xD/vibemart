@@ -18,20 +18,13 @@ It provides an engaging shopping experience for buyers while offering sellers an
 
 ### 🛠️ Admin (Super Admin)
 - Separate admin login at `/adminDashboard`, checked by the server. See [Set the admin login](#set-the-admin-login).
-- Interactive dashboard with analytics:
-  - Total products
-  - Total sellers
-  - Delivered vs Pending orders
-  - Site revenue + Revenue breakdown by seller
-- Full CRUD operations on:
-  - Sellers
-  - Products
-- Manage and filter orders:
-  - By status
-  - By customer email
-- Update order statuses:
-  - `Confirmed (Initial)` → `Processing` → `Shipped` → `Delivered`
-- Trigger notifications for buyers on order updates.
+- Overview with sales, orders, order status, best sellers and stock alerts
+- Orders: search, filter, move the status forward (`Confirmed` → `Processing` → `Shipped` → `Delivered`), print a packing slip
+- Products and sellers: add, edit, delete a product, make a seller inactive
+- Customers with their orders and what they paid
+- Reviews: hide or delete the ones that break the rules
+- Reports by period, category and seller
+- CSV export on every list, light and dark mode
 
 ### 📦 Sellers
 - Sellers can be managed by the admin.

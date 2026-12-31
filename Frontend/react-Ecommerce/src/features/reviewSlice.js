@@ -10,18 +10,19 @@ const initialState = {
   reviews: [],
   status: 'idle',
   error: null,
-  lastFetch: null
+  lastFetch: null,
+  viewer: null // whose own reviews and votes are marked, see fetchReviews
 };
 
 export const fetchReviews = createAsyncThunk(
   'reviews/fetchReviews',
-  async (_, { rejectWithValue, getState }) => {
+  async (viewer, { rejectWithValue, getState }) => {
     try {
       const state = getState();
       const lastFetch = state.reviews.lastFetch;
 
-      if (!lastFetch || Date.now() - lastFetch >= 5000) {
-        const response = await axios.get(`${API_BASE_URL}/all`);
+      if (!lastFetch || viewer !== state.reviews.viewer || Date.now() - lastFetch >= 5000) {
+        const response = await axios.get(`${API_BASE_URL}/all`, auth());
         console.log('fetchReviews: API response', response.data);
         const normalizedReviews = response.data.map(review => ({
           ...review,
@@ -215,6 +216,7 @@ const reviewSlice = createSlice({
       .addCase(fetchReviews.fulfilled, (state, action) => {
         state.status = 'succeeded';
         state.lastFetch = Date.now();
+        state.viewer = action.meta.arg;
         state.reviews = action.payload;
         console.log('fetchReviews: Updated state.reviews', state.reviews);
       })

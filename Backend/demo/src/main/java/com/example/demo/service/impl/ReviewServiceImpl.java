@@ -73,7 +73,7 @@ public class ReviewServiceImpl implements ReviewService {
 
         Optional<Review> existing = reviewRepository.findByUserEmailAndProductId(reviewDTO.getUserEmail(), reviewDTO.getProductId());
         if (existing.isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already reviewed this product. Edit your existing review instead");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, existing.get().isHidden() ? "The shop has hidden your review of this product." : "You have already reviewed this product. Edit your existing review instead");
         }
 
         Review review = reviewMapper.toEntity(reviewDTO);
@@ -94,8 +94,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional
     public ReviewResponseDTO updateReview(Long id, String userEmail, ReviewDTO reviewDTO) {
         validate(reviewDTO);
-        Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This review no longer exists"));
+        Review review = requireReview(id);
 
         if (!review.getUserEmail().equals(userEmail)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change your own review");
@@ -112,8 +111,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional
     public void deleteReview(Long id, String userEmail) {
-        Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This review no longer exists"));
+        Review review = requireReview(id);
 
         if (!review.getUserEmail().equals(userEmail)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change your own review");
@@ -125,8 +123,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional
     public ReviewResponseDTO likeReview(Long id, String userEmail) {
-        Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This review no longer exists"));
+        Review review = requireReview(id);
         if (review.getLikedBy().contains(userEmail)) {
             review.setLikes(Math.max(0, review.getLikes() - 1));
             review.getLikedBy().remove(userEmail);
@@ -140,8 +137,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional
     public ReviewResponseDTO markHelpful(Long id, String userEmail) {
-        Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This review no longer exists"));
+        Review review = requireReview(id);
         if (review.getMarkedHelpfulBy().contains(userEmail)) {
             review.setHelpful(Math.max(0, review.getHelpful() - 1));
             review.getMarkedHelpfulBy().remove(userEmail);
@@ -155,7 +151,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public List<ReviewResponseDTO> getReviewsByProductId(Long productId) {
         return reviewRepository.findAll().stream()
-                .filter(r -> r.getProductId().equals(productId))
+                .filter(r -> r.getProductId().equals(productId) && !r.isHidden())
                 .map(reviewMapper::toDTO)
                 .collect(Collectors.toList());
     }
@@ -163,7 +159,32 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public List<ReviewResponseDTO> getAllReviews() {
         return reviewRepository.findAll().stream()
+                .filter(review -> !review.isHidden())
                 .map(reviewMapper::toDTO)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ReviewResponseDTO> getAllReviewsForAdmin() {
+        return reviewRepository.findAll().stream().map(reviewMapper::toDTO).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public ReviewResponseDTO setHidden(Long id, boolean hidden) {
+        Review review = requireReview(id);
+        review.setHidden(hidden);
+        return reviewMapper.toDTO(reviewRepository.save(review));
+    }
+
+    @Override
+    @Transactional
+    public void deleteReviewAsAdmin(Long id) {
+        reviewRepository.delete(requireReview(id));
+    }
+
+    private Review requireReview(Long id) {
+        return reviewRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This review no longer exists"));
     }
 }

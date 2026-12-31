@@ -5,7 +5,8 @@ import { icons } from './icons';
 
 const GROUPS = [
   ['Shop', [['', 'Overview', 'overview'], ['orders', 'Orders', 'orders'], ['products', 'Products', 'products']]],
-  ['People', [['sellers', 'Sellers', 'sellers']]],
+  ['People', [['customers', 'Customers', 'customers'], ['sellers', 'Sellers', 'sellers'], ['reviews', 'Reviews', 'reviews']]],
+  ['Figures', [['reports', 'Reports', 'reports']]],
 ];
 
 export default function Sidebar({ section, mini, onPick }) {

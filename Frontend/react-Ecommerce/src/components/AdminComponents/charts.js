@@ -166,6 +166,27 @@ export function RingChart({ parts, format, label, onPick, children }) {
   return <div className="adm-ring"><canvas ref={canvas} role="img" aria-label={label} /><div>{children}</div></div>;
 }
 
+// slots: [{ label, name, value, note }]
+export function BarChart({ slots, format, tick, label }) {
+  const canvas = useChart(slots, (color, animate) => ({
+    type: 'bar',
+    data: {
+      labels: slots.map((slot) => slot.label),
+      datasets: [{ data: slots.map((slot) => slot.value), backgroundColor: color('--accent'), hoverBackgroundColor: color('--accent-strong'), borderRadius: { topLeft: 6, topRight: 6 }, maxBarThickness: 34 }],
+    },
+    options: {
+      maintainAspectRatio: false,
+      animation: animate ? { duration: 750, easing: 'easeOutQuart' } : false,
+      animations: { x: { duration: 0 }, width: { duration: 0 } }, // bars only grow upwards
+      interaction: { mode: 'index', intersect: false },
+      layout: { padding: { top: 8 } },
+      plugins: { tooltip: { ...tooltip(color), displayColors: false, callbacks: { title: ([item]) => slots[item.dataIndex].name, label: ({ dataIndex, raw }) => `${format(raw)} ${slots[dataIndex].note}` } } },
+      scales: scales(color, tick),
+    },
+  }));
+  return <div className="adm-chart"><canvas ref={canvas} role="img" aria-label={label} /></div>;
+}
+
 export function Sparkline({ values }) {
   const max = Math.max(...values, 1);
   const path = values.map((value, i) => `${i ? 'L' : 'M'}${((i / (values.length - 1)) * 84).toFixed(1)} ${(32 - (value / max) * 30).toFixed(1)}`).join('');
