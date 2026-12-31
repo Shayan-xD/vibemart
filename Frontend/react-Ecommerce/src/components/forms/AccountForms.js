@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
 import { RegisterUser, login, saveProfile } from '../../features/userSlice';
 import { apiError } from '../../app/apiError';
 import FormModal from './FormModal';
@@ -9,20 +8,12 @@ import { Field, FormMessage, PasswordField, SubmitButton, TextButton } from './F
 import useForm from './useForm';
 import { email as emailRule, newPassword, personName, required } from './rules';
 
-export function LoginForm({ notice, onClose, onOpen, showToast, setAdminLogin }) {
+export function LoginForm({ notice, onClose, onOpen, showToast }) {
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const { field, handleSubmit, busy, formError } = useForm({
     initial: { email: '', password: '' },
     rules: { email: emailRule, password: (value) => (value ? undefined : 'Enter your password.') },
     onSubmit: async ({ email, password }) => {
-      if (email.trim() === 'admin@gmail.com' && password === 'admin') {
-        setAdminLogin(true);
-        onClose();
-        showToast('Welcome Admin!', 'success');
-        navigate('/adminDashboard');
-        return;
-      }
       const { user } = await dispatch(login({ email: email.trim(), password })).unwrap();
       onClose();
       showToast(`Welcome back, ${user.name}!`, 'success');

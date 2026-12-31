@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
+import { adminApi } from '../app/adminApi';
 
 const API_URL = 'http://localhost:8080/api/sellers'; // Adjust to your backend URL
 
@@ -12,7 +13,7 @@ export const fetchSellers = createAsyncThunk('sellerList/fetchSellers', async ()
 // Async thunk for adding a seller
 export const AddSeller = createAsyncThunk('sellerList/addSeller', async (sellerData, { rejectWithValue }) => {
   try {
-    const response = await axios.post(API_URL, sellerData);
+    const response = await adminApi.post('/sellers', sellerData);
     return response.data;
   } catch (error) {
     return rejectWithValue(error.response?.data?.message || 'Failed to add seller');
@@ -22,7 +23,7 @@ export const AddSeller = createAsyncThunk('sellerList/addSeller', async (sellerD
 // Async thunk for updating a seller
 export const UpdateSeller = createAsyncThunk('sellerList/updateSeller', async ({ id, sellerData }, { rejectWithValue }) => {
   try {
-    const response = await axios.put(`${API_URL}/${id}`, sellerData);
+    const response = await adminApi.put(`/sellers/${id}`, sellerData);
     return response.data;
   } catch (error) {
     return rejectWithValue(error.response?.data?.message || 'Failed to update seller');
@@ -32,7 +33,7 @@ export const UpdateSeller = createAsyncThunk('sellerList/updateSeller', async ({
 // Async thunk for deleting a seller
 export const deleteSeller = createAsyncThunk('sellerList/deleteSeller', async (id, { rejectWithValue }) => {
   try {
-    await axios.delete(`${API_URL}/${id}`);
+    await adminApi.delete(`/sellers/${id}`);
     return id;
   } catch (error) {
     return rejectWithValue(error.response?.data?.message || 'Failed to delete seller');

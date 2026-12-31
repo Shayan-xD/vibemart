@@ -17,9 +17,7 @@ It provides an engaging shopping experience for buyers while offering sellers an
   - Order status updates
 
 ### 🛠️ Admin (Super Admin)
-- Login with default credentials:
-  - **Email**: `admin@gmail.com`
-  - **Password**: `admin`
+- Separate admin login at `/adminDashboard`, checked by the server. See [Set the admin login](#set-the-admin-login).
 - Interactive dashboard with analytics:
   - Total products
   - Total sellers
@@ -81,7 +79,7 @@ It provides an engaging shopping experience for buyers while offering sellers an
 ## 🔑 Authentication & Authorization
 
 - JWT-based authentication for all users.
-- Buyer and Admin roles defined with separate privileges.
+- Every admin action needs an admin login on the server. Shoppers can only change their own cart, notifications, reviews and orders.
 - Guest users have limited access (view-only).
 
 ---
@@ -130,3 +128,19 @@ It provides an engaging shopping experience for buyers while offering sellers an
 cd frontend
 npm install
 npm start
+```
+
+### Backend Setup
+```bash
+cd Backend/demo
+cp secrets.properties.example secrets.properties   # then fill in your own values
+mvn spring-boot:run
+```
+
+### Set the admin login
+1. Open `Backend/demo/secrets.properties`. Git ignores this file.
+2. Add your email after `admin.email=` and a new password of at least 12 characters after `admin.password=`.
+3. Restart the backend. It replaces the password in the file with a hash (`admin.password-hash=`).
+4. Log in at `http://localhost:3000/adminDashboard`.
+
+To change the password, add a new `admin.password=` line and restart. Older admin logins stop working.

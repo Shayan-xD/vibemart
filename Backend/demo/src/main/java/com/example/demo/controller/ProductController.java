@@ -256,46 +256,6 @@ public class ProductController {
         }
     }
 
-    @PatchMapping("/reduce-stock/{id}")
-    public ResponseEntity<Void> reduceProductQuantity(@PathVariable Long id, @RequestParam int quantity) {
-        try {
-            System.out.println("PATCH /api/products/reduce-stock/" + id + " - Reducing quantity by: " + quantity);
-            productService.reduceProductQuantity(id, quantity);
-            System.out.println("PATCH /api/products/reduce-stock/" + id + " - Quantity reduced");
-            return ResponseEntity.noContent().build();
-        } catch (RuntimeException e) {
-            System.err.println("PATCH /api/products/reduce-stock/" + id + " - Error: " + e.getMessage());
-            if (e.getMessage().equals("Product not found")) {
-                return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-            }
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
-        } catch (Exception e) {
-            System.err.println("PATCH /api/products/reduce-stock/" + id + " - Error: " + e.getMessage());
-            e.printStackTrace();
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-    }
-
-    @PatchMapping("/increase-stock/{id}")
-    public ResponseEntity<Void> increaseProductQuantity(@PathVariable Long id, @RequestParam int quantity) {
-        try {
-            System.out.println("PATCH /api/products/increase-stock/" + id + " - Increasing quantity by: " + quantity);
-            productService.increaseProductQuantity(id, quantity);
-            System.out.println("PATCH /api/products/increase-stock/" + id + " - Quantity increased");
-            return ResponseEntity.noContent().build();
-        } catch (RuntimeException e) {
-            System.err.println("PATCH /api/products/increase-stock/" + id + " - Error: " + e.getMessage());
-            if (e.getMessage().equals("Product not found")) {
-                return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-            }
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
-        } catch (Exception e) {
-            System.err.println("PATCH /api/products/increase-stock/" + id + " - Error: " + e.getMessage());
-            e.printStackTrace();
-            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-    }
-
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
         try {

@@ -1,7 +1,7 @@
 //Correctly working for the fetching, adding and deleting
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
-import { apiError } from '../app/apiError';
+import { adminApi } from '../app/adminApi';
 
 const initialState = {
   productList: [],
@@ -67,7 +67,7 @@ export const AddProduct = createAsyncThunk(
       console.log("Seller Email : ",payload.sellerEmail);
       
       console.log('AddProduct: Sending payload to POST /api/products/add');
-      const response = await axios.post(`${API_BASE_URL}/add`, payload, {
+      const response = await adminApi.post('/products/add', payload, {
         headers: {
           'Content-Type': 'application/json',
         },
@@ -89,7 +89,7 @@ export const DeleteProduct = createAsyncThunk(
   async (id, { rejectWithValue }) => {
     try {
       console.log('DeleteProduct: Sending request to DELETE /api/products/delete/' + id);
-      await axios.delete(`${API_BASE_URL}/delete/${id}`);
+      await adminApi.delete(`/products/delete/${id}`);
       console.log('DeleteProduct: Product deleted', id);
       return id;
     } catch (error) {
@@ -118,7 +118,7 @@ export const UpdateProduct = createAsyncThunk(
         sellerEmail: product.sellerEmail
       };
       console.log('UpdateProduct: Sending payload to PUT /api/products/update/' + id, payload);
-      const response = await axios.put(`${API_BASE_URL}/update/${id}`, payload);
+      const response = await adminApi.put(`/products/update/${id}`, payload);
       console.log('UpdateProduct: API response', response.data);
       return { ...response.data, _id: response.data.id.toString() }; // Map id to _id as string
     } catch (error) {
@@ -128,47 +128,17 @@ export const UpdateProduct = createAsyncThunk(
   }
 );
 
-// Update your reduceProductQuantity and increaseProductQuantity thunks
-export const reduceProductQuantity = createAsyncThunk(
-  'products/reduceProductQuantity',
-  async ({ productId, quantity }, { rejectWithValue }) => {
-    try {
-      // Convert to number for backend (assuming backend expects Long)
-      const numericId = Number(productId);
-      console.log('reduceProductQuantity: Sending request for product', numericId, 'quantity:', quantity);
-      
-      await axios.patch(`${API_BASE_URL}/reduce-stock/${numericId}?quantity=${quantity}`);
-      console.log('reduceProductQuantity: Quantity reduced for product', numericId);
-      return { productId: numericId.toString(), quantity }; // Return as string for consistency
-    } catch (error) {
-      console.error('reduceProductQuantity: Error', error.response?.data || error.message);
-      return rejectWithValue(apiError(error, 'There is not enough stock left.'));
-    }
-  }
-);
-
-export const increaseProductQuantity = createAsyncThunk(
-  'products/increaseProductQuantity',
-  async ({ productId, quantity }, { rejectWithValue }) => {
-    try {
-      const numericId = Number(productId);
-      console.log('increaseProductQuantity: Sending request for product', numericId, 'quantity:', quantity);
-      
-      await axios.patch(`${API_BASE_URL}/increase-stock/${numericId}?quantity=${quantity}`);
-      console.log('increaseProductQuantity: Quantity increased for product', numericId);
-      return { productId: numericId.toString(), quantity };
-    } catch (error) {
-      console.error('increaseProductQuantity: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to increase product quantity');
-    }
-  }
-);
-
 
 const productSlice = createSlice({
   name: 'products',
   initialState,
   reducers: {
+    // The server has moved this many pieces into a cart (or back, when negative)
+    stockMoved(state, action) {
+      const { productId, quantity } = action.payload;
+      const product = state.productList.find((item) => Number(item.id) === Number(productId));
+      if (product) product.stockQuantity = Math.max(0, product.stockQuantity - quantity);
+    },
     resetProductStatus(state) {
       state.status = 'idle';
       state.error = null;
@@ -252,44 +222,11 @@ const productSlice = createSlice({
       .addCase(UpdateProduct.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.payload;
-      })
-      // Handle reduceProductQuantity
-      .addCase(reduceProductQuantity.pending, (state) => {
-        state.status = 'loading';
-      })
-      .addCase(reduceProductQuantity.fulfilled, (state, action) => {
-        const { productId, quantity } = action.payload;
-        const product = state.productList.find(pro => pro._id === productId);
-        if (product) {
-          product.stockQuantity = Math.max(0, product.stockQuantity - quantity);
-        }
-        state.status = 'succeeded';
-      })
-      .addCase(reduceProductQuantity.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload;
-      })
-      // Handle increaseProductQuantity
-      .addCase(increaseProductQuantity.pending, (state) => {
-        state.status = 'loading';
-      })
-      .addCase(increaseProductQuantity.fulfilled, (state, action) => {
-        const { productId, quantity } = action.payload;
-        const product = state.productList.find(pro => pro._id === productId);
-        if (product) {
-          product.stockQuantity += quantity; // increase stock
-        }
-        state.status = 'succeeded';
-      })
-      .addCase(increaseProductQuantity.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload;
       });
-
   }
 });
 
-export const { resetProductStatus } = productSlice.actions;
+export const { resetProductStatus, stockMoved } = productSlice.actions;
 
 export const selectAllProducts = state => state.products.productList;
 export const selectProductStatus = state => state.products.status;

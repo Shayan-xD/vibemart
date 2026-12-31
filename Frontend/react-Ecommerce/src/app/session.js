@@ -16,6 +16,9 @@ export function getToken() {
   return token && !tokenExpired(token) ? token : null;
 }
 
+// For requests that only the logged-in shopper may make
+export const auth = () => ({ headers: { Authorization: `Bearer ${getToken()}` } });
+
 export function saveSession(user, token) {
   if (token) localStorage.setItem(TOKEN_KEY, token);
   const { id, name, email } = user;

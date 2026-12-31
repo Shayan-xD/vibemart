@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.UserResponseDTO;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
@@ -40,19 +41,30 @@ public class TokenService {
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in");
         }
-        String email;
+        Claims claims;
         try {
-            email = Jwts.parser()
+            claims = Jwts.parser()
                     .setSigningKey(jwtSecret)
                     .build()
                     .parseSignedClaims(authorization.substring(7))
-                    .getPayload()
-                    .getSubject();
+                    .getPayload();
         } catch (JwtException | IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Your login has expired. Please log in again");
         }
-        return userService.findByEmail(email)
+        if (claims.get(AdminService.SCOPE) != null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in with a shopper account");
+        }
+        return userService.findByEmail(claims.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "This account no longer exists"));
+    }
+
+    /** Returns the shopper's email if the address in the request is their own. */
+    public String requireSelf(String authorization, String email) {
+        String own = requireUser(authorization).getEmail();
+        if (!own.equalsIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only use your own account.");
+        }
+        return own;
     }
 
     public void requireOwner(String authorization, Long userId) {

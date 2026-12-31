@@ -2,10 +2,12 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { apiError } from '../app/apiError';
 import { addCartNotification } from './notificationSlice';
-import { increaseProductQuantity, reduceProductQuantity } from './productSlice';
+import { auth } from '../app/session';
+import { stockMoved } from './productSlice';
 
 // Base URL for the backend API
 const API_BASE_URL = 'http://localhost:8080/api/carts';
+const cartOf = (email) => `${API_BASE_URL}/${encodeURIComponent(email)}`;
 
 const initialState = {
   cartItemList: [],
@@ -47,14 +49,14 @@ export const addItemToCart = createAsyncThunk(
         userEmail,
         itemDTO: { productId, name, price, quantity, image }
       });
-      const response = await axios.post(`${API_BASE_URL}/${userEmail}/items`, {
+      const response = await axios.post(`${cartOf(userEmail)}/items`, {
         productId: Number(productId),
         name: name || 'Unknown Product',
         price: ensureNumberPrice(price),
         quantity: Number(quantity),
         image: image || '',
         addedAt: addedAt || new Date().toISOString()
-      });
+      }, auth());
       console.log('addItemToCart: API response', response.data);
       return response.data; // { userEmail, cartItems }
     } catch (error) {
@@ -71,7 +73,9 @@ export const updateItemQuantity = createAsyncThunk(
     try {
       console.log('updateItemQuantity: Sending request to PUT /api/carts/{userEmail}/items/{productId}', { quantity });
       const response = await axios.put(
-        `${API_BASE_URL}/${userEmail}/items/${Number(productId)}?quantity=${quantity}`
+        `${cartOf(userEmail)}/items/${Number(productId)}?quantity=${quantity}`,
+        null,
+        auth()
       );
       console.log('updateItemQuantity: API response', response.data);
       return response.data; // { userEmail, cartItems }
@@ -88,7 +92,7 @@ export const removeItemFromCart = createAsyncThunk(
   async ({ userEmail, productId }, { rejectWithValue }) => {
     try {
       console.log('removeItemFromCart: Sending request to DELETE /api/carts/{userEmail}/items/{productId}');
-      const response = await axios.delete(`${API_BASE_URL}/${userEmail}/items/${Number(productId)}`);
+      const response = await axios.delete(`${cartOf(userEmail)}/items/${Number(productId)}`, auth());
       console.log('removeItemFromCart: API response', response.data);
       return response.data; // { userEmail, cartItems }
     } catch (error) {
@@ -104,28 +108,12 @@ export const clearCart = createAsyncThunk(
   async (userEmail, { rejectWithValue }) => {
     try {
       console.log('clearCart: Sending request to DELETE /api/carts/{userEmail}');
-      await axios.delete(`${API_BASE_URL}/${userEmail}`);
+      await axios.delete(cartOf(userEmail), auth());
       console.log('clearCart: Cart cleared for', userEmail);
       return userEmail;
     } catch (error) {
       console.error('clearCart: Error', error.response?.data || error.message);
       return rejectWithValue(error.response?.data?.message || 'Failed to clear cart');
-    }
-  }
-);
-
-// Async thunk for clearing all carts
-export const clearAllCarts = createAsyncThunk(
-  'cart/clearAllCarts',
-  async (_, { rejectWithValue }) => {
-    try {
-      console.log('clearAllCarts: Sending request to DELETE /api/carts');
-      await axios.delete(`${API_BASE_URL}`);
-      console.log('clearAllCarts: All carts cleared');
-      return null;
-    } catch (error) {
-      console.error('clearAllCarts: Error', error.response?.data || error.message);
-      return rejectWithValue(error.response?.data?.message || 'Failed to clear all carts');
     }
   }
 );
@@ -136,7 +124,7 @@ export const fetchCartByUserEmail = createAsyncThunk(
   async (userEmail, { rejectWithValue }) => {
     try {
       console.log('fetchCartByUserEmail: Sending request to GET /api/carts/{userEmail}');
-      const response = await axios.get(`${API_BASE_URL}/${userEmail}`);
+      const response = await axios.get(cartOf(userEmail), auth());
       console.log('fetchCartByUserEmail: API response', response.data);
       return response.data; // { userEmail, cartItems }
     } catch (error) {
@@ -168,12 +156,7 @@ export const addItemToCartWithNotification = (itemData) => async (dispatch, getS
       })
     ).unwrap();
 
-    // Reduce stock quantity
-    try {
-      await dispatch(reduceProductQuantity({ productId: Number(productId), quantity })).unwrap();
-    } catch (error) {
-      console.error('addItemToCartWithNotification: Failed to reduce stock', error);
-    }
+    dispatch(stockMoved({ productId, quantity }));
 
     // Show success notification
     dispatch(
@@ -259,38 +242,23 @@ export const removeItemFromCartWithNotification = (removeData) => async (dispatc
   }
 };
 
-// The shop's stock leaves out what is in carts, so both change together.
-// More items: take the stock first, and give it back if the cart cannot be changed.
-const takeStockThen = async (dispatch, productId, quantity, changeCart) => {
-  await dispatch(reduceProductQuantity({ productId, quantity })).unwrap();
-  try {
-    await dispatch(changeCart).unwrap();
-  } catch (error) {
-    await dispatch(increaseProductQuantity({ productId, quantity }));
-    throw error;
-  }
-};
-
+// The server moves the stock together with the cart. `stockMoved` only updates the numbers on the page.
 export const setCartItemQuantity = ({ userEmail, item, quantity }) => async (dispatch) => {
   const { productId } = item;
-  const change = quantity - item.quantity;
-  const update = updateItemQuantity({ userEmail, productId, quantity });
-  if (change > 0) {
-    await takeStockThen(dispatch, productId, change, update);
-  } else if (change < 0) {
-    await dispatch(update).unwrap();
-    await dispatch(increaseProductQuantity({ productId, quantity: -change }));
-  }
+  await dispatch(updateItemQuantity({ userEmail, productId, quantity })).unwrap();
+  dispatch(stockMoved({ productId, quantity: quantity - item.quantity }));
 };
 
 export const removeCartItem = ({ userEmail, item }) => async (dispatch) => {
   await dispatch(removeItemFromCart({ userEmail, productId: item.productId })).unwrap();
-  await dispatch(increaseProductQuantity({ productId: item.productId, quantity: item.quantity }));
+  dispatch(stockMoved({ productId: item.productId, quantity: -item.quantity }));
 };
 
 // Undo for removeCartItem
-export const restoreCartItem = ({ userEmail, item }) => (dispatch) =>
-  takeStockThen(dispatch, item.productId, item.quantity, addItemToCart({ ...item, userEmail }));
+export const restoreCartItem = ({ userEmail, item }) => async (dispatch) => {
+  await dispatch(addItemToCart({ ...item, userEmail })).unwrap();
+  dispatch(stockMoved({ productId: item.productId, quantity: item.quantity }));
+};
 
 const cartSlice = createSlice({
   name: 'cart',
@@ -400,23 +368,6 @@ const cartSlice = createSlice({
         state.status = 'failed';
         state.error = action.payload;
         console.error('clearCart: Rejected', action.payload);
-      })
-      // Handle clearAllCarts
-      .addCase(clearAllCarts.pending, (state) => {
-        state.status = 'loading';
-        state.error = null;
-        console.log('clearAllCarts: Pending');
-      })
-      .addCase(clearAllCarts.fulfilled, (state) => {
-        state.status = 'succeeded';
-        state.error = null;
-        state.cartItemList = [];
-        console.log('clearAllCarts: Fulfilled', state.cartItemList);
-      })
-      .addCase(clearAllCarts.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload;
-        console.error('clearAllCarts: Rejected', action.payload);
       })
       // Handle fetchCartByUserEmail
       .addCase(fetchCartByUserEmail.pending, (state) => {

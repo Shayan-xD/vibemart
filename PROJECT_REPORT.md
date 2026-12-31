@@ -21,7 +21,7 @@ VibeMart is an online shop. Shoppers browse products, add them to a cart, pay by
 |---|---|---|
 | Guest | Browse products and read reviews | The UI blocks cart and review actions. The backend blocks nothing. |
 | Buyer | Cart, checkout, orders, reviews, edit name and address | A row in the `users` table. Login returns a token, but no endpoint checks it. |
-| Admin | Dashboard, products, sellers, order status | **Not a real account.** The email and password are written in `FE/components/LoginForm.js:36`. Login never contacts the backend. |
+| Admin | Dashboard, products, sellers, order status | A separate login checked by the server (`AdminService.java`). |
 | Seller | Nothing. Sellers cannot log in. | Only a record (company, email, status) managed by the admin and used for revenue charts. |
 
 The `User` entity has no role field.
@@ -85,8 +85,8 @@ Frontend/react-Ecommerce/
 
 | README says | Code says |
 |---|---|
-| JWT protects user sessions | A token is created but never checked (section 4.4) |
-| Buyer and Admin have separate privileges | No roles exist. Every endpoint is open to everyone. |
+| JWT protects user sessions | Yes. Private requests check it. |
+| Buyer and Admin have separate privileges | Yes. Admin actions need an admin token. |
 | Guests are view-only | Only in the UI. The API accepts anything. |
 | Real-time notifications | They live only in one browser tab's memory. Buyers on another device never see them. |
 | Orders start as `Confirmed` | They start as `pending`. Stripe's webhook makes them `confirmed`. |
@@ -159,7 +159,7 @@ It runs on http://localhost:3000. Keep that port: CORS only allows that address,
 
 ### Step 6: First data
 
-Log in with the admin details in `LoginForm.js:36`, add a seller, then add products. While the products table is empty the shop shows built-in sample products, and those **cannot be added to the cart** (bug 14).
+Set the admin login (see the README), log in at `/adminDashboard`, add a seller, then add products. While the products table is empty the shop shows built-in sample products, and those **cannot be added to the cart** (bug 14).
 
 ### Build results
 
@@ -224,8 +224,6 @@ Embedded parts with no table of their own: `CartItem` (stored in `cart_items`), 
 | POST `/add` | Add product and upload images | Admin |
 | PUT `/update/{id}` | Edit product | Admin |
 | DELETE `/delete/{id}` | Delete product | Admin |
-| PATCH `/reduce-stock/{id}?quantity=` | Lower stock | Server only |
-| PATCH `/increase-stock/{id}?quantity=` | Raise stock | Server only |
 
 **Carts** (`/api/carts`)
 
@@ -236,7 +234,6 @@ Embedded parts with no table of their own: `CartItem` (stored in `cart_items`), 
 | PUT `/{userEmail}/items/{productId}?quantity=` | Change quantity | Owner |
 | DELETE `/{userEmail}/items/{productId}` | Remove item | Owner |
 | DELETE `/{userEmail}` | Empty the cart | Owner |
-| DELETE `/` | **Delete every user's cart** (not used) | Nobody |
 
 **Orders** (`/api/orders`)
 
@@ -265,10 +262,10 @@ Embedded parts with no table of their own: `CartItem` (stored in `cart_items`), 
 | GET `/all` | All reviews | Anyone |
 | GET `/product/{productId}` | Reviews of a product (not used) | Anyone |
 | POST `/` | Add review | Buyer |
-| PUT `/{id}?userEmail=` | Edit review | Author |
-| DELETE `/{id}?userEmail=` | Delete review | Author |
-| POST `/{id}/like?userEmail=` | Like or unlike | Buyer |
-| POST `/{id}/helpful?userEmail=` | Mark or unmark helpful | Buyer |
+| PUT `/{id}` | Edit review | Author |
+| DELETE `/{id}` | Delete review | Author |
+| POST `/{id}/like` | Like or unlike | Buyer |
+| POST `/{id}/helpful` | Mark or unmark helpful | Buyer |
 
 **Sellers** (`/api/sellers`): GET `/`, GET `/{id}` (not used), POST `/`, PUT `/{id}`, DELETE `/{id}`. All meant for Admin.
 
@@ -354,7 +351,7 @@ Redux is not saved, so **refreshing the page logs the user out** even though the
 4. The form then logs in automatically: POST `/api/users/login` returns the user and a token.
 5. `userSlice` stores the user and the token. The login popup also loads the cart.
 
-Admin login skips all of this. `LoginForm.js:36` compares two fixed strings and opens the dashboard.
+The admin logs in at `/adminDashboard`. POST `/api/admin/login` checks the email and the hashed password from `secrets.properties` and returns an admin token.
 
 ### 6.2 Cart
 
@@ -425,7 +422,7 @@ The backend for this is finished (`NotificationController`), and an old commente
 | **Stripe checkout** | **Mostly done** | Real integration. Needs a fresh webhook secret (section 3) |
 | **PayPal** | **Not implemented** | See below |
 | Order history and cancel | Works in code | Wrong totals and "Unknown" badge (11, 12) |
-| Admin products, sellers, orders, analytics | Works in code | Admin login is fake |
+| Admin products, sellers, orders, analytics | Works in code | Admin login is checked by the server |
 | Product image upload | Works in code | Needs valid Cloudinary keys |
 | Reviews, likes, helpful | Works in code | "Verified" is never earned, avatar always a placeholder |
 | Notifications | Half-done | Backend ready, frontend not connected |
@@ -456,11 +453,11 @@ The backend for this is finished (`NotificationController`), and an old commente
 ### Critical
 
 1. **Old secrets are public in the Git history.** They are no longer in the current code, but the repository opens without logging in, and commit `48057db` contains the Cloudinary API secret (`CloudinaryConfig.java`) and the database password, JWT secret and Stripe webhook secret (`application.properties`). Moving them out of the code does not remove them from history, so they must be replaced. The Stripe secret key in git is only a placeholder.
-2. **No endpoint is protected.** `SecurityConfig.java:31` allows everything and the token is never checked. Anyone who can reach the API can list all users and addresses, read all orders, delete products, or change someone's password with PUT `/api/users/{id}`.
+2. **Done:** `SecurityConfig.java` allows admin actions only with an admin token, and shopper requests check the shopper's token.
 3. **Passwords are stored as plain text** (`UserServiceImpl.java:151`, `:167`, `:257`).
 4. **Saving an address at checkout wipes the user's password.** `Cart.js` (lines 220, 415, 726) sends `password: currentUser.password || ''`. The API never returns passwords, so it sends an empty string, and `UserServiceImpl.java:165` only skips `null`. The user is then locked out, and the account accepts an empty password. The Navbar address form uses another endpoint and is safe.
 5. **Customers can choose what they pay.** Item prices, the order total and the Stripe amount all come from the browser. `PaymentServiceImpl.java:61` never compares them with product prices or the saved order, and the webhook does not check the amount. A tiny payment can mark a large order as paid.
-6. **The admin login is in the browser code** (`LoginForm.js:36`) and in the public README.
+6. **Done:** the admin login is no longer in the browser code or the README.
 
 ### High
 
@@ -508,10 +505,10 @@ Do these in order. Each one is small enough for its own commit.
 5. Stop sending `password` from `Cart.js`, and ignore empty passwords in `updateUser`.
 6. Remove every line that logs a password.
 7. Turn BCrypt back on. Existing plain passwords need a reset or a one-time conversion.
-8. Add a `role` field to `User` and create one real admin account.
-9. Add a JWT filter. Allow public access only to login, signup, product and review reading, and the Stripe webhook.
-10. Take the user's email from the token, not from the URL or body. Limit admin endpoints to admins.
-11. Remove the fixed admin login and send the token with every request.
+8. **Done:** a separate admin login, not a shopper account.
+9. **Done:** Add a JWT filter. Allow public access only to login, signup, product and review reading, and the Stripe webhook.
+10. **Done:** Take the user's email from the token, not from the URL or body. Limit admin endpoints to admins.
+11. **Done:** Remove the fixed admin login and send the token with every request.
 
 **Then: make payments correct**
 

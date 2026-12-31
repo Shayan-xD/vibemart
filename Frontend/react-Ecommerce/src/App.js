@@ -11,7 +11,7 @@ import ProductDetailPage from './components/ProductComponents/ProductDetail';
 import CartPage from './components/CartComponents/Cart';
 import OrderHistoryPage from './components/OrderComponent/OrderHistoryPage';
 import OrderDetailPage from './components/OrderComponent/OrderDetailPage';
-import AdminDashboard from './components/AdminComponents/AdminDashboard';
+import AdminPanel from './components/AdminComponents/AdminPanel';
 import { useSelector } from 'react-redux';
 import { useDispatch } from 'react-redux';
 import { fetchProducts } from './features/productSlice'
@@ -30,10 +30,9 @@ function AppContent() {
     message: '',
     type: 'success',
   });
-  const [adminLogin, setAdminLogin] = useState(false);
 
   const location = useLocation(); // Get the current route
-  const isAdminDashboard = location.pathname === '/adminDashboard'; // Check if the route is /adminDashboard
+  const isAdminDashboard = location.pathname.startsWith('/adminDashboard');
 
   const showToast = (message, type = 'success') => {
     setToast({
@@ -107,13 +106,13 @@ function AppContent() {
         <Route path="/cart" element={<CartPage openAccount={openAccount} showToast={showToast} />} />
         <Route path="/orders" element={<OrderHistoryPage openAccount={openAccount} showToast={showToast} />} />
         <Route path="/orders/:orderId" element={<OrderDetailPage openAccount={openAccount} showToast={showToast} />} />
-        <Route path="/adminDashboard" element={<AdminDashboard setAdminLogin={setAdminLogin} adminLogin={adminLogin} />} />
+        <Route path="/adminDashboard/*" element={<AdminPanel />} />
       </Routes>
 
       {/* Conditionally render Footer */}
       {!isAdminDashboard && <Footer openAccount={openAccount} isLogin={isLogin} />}
 
-      <AccountModal account={account} setAccount={setAccount} showToast={showToast} setAdminLogin={setAdminLogin} />
+      <AccountModal account={account} setAccount={setAccount} showToast={showToast} />
 
       {/* Toast Notification */}
       <Toast

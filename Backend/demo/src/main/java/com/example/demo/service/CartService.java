@@ -9,6 +9,5 @@ public interface CartService {
     CartDTO updateItemQuantity(String userEmail, Long productId, int quantity);
     CartDTO removeItemFromCart(String userEmail, Long productId);
     void clearCart(String userEmail);
-    void clearAllCarts();
     CartDTO getCartByUserEmail(String userEmail);
 }

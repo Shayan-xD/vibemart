@@ -47,9 +47,9 @@
 **Critical**
 
 1. **Old secrets are in the public Git history.** Moving them to another file did not remove them. Every old secret must be replaced.
-2. **Most API calls do not check the user.** Carts, orders, products, sellers, reviews and notifications are open to anyone who can reach the server. On `main`, account changes are open too. The feature branch fixes that part only.
+2. **Done:** every private API call checks who is asking.
 3. **The server trusts the total sent by the browser.** A customer could pay less than the real price.
-4. **The admin login is public.** It is in the browser code and in the README, and the server has no admin role.
+4. **Done:** the admin has a separate login on the server. The old public one is gone.
 5. **`main` still stores passwords as plain text.** Saving a changed address at checkout can also replace the password with an empty one. Both are fixed on the feature branch.
 
 **High**
@@ -70,7 +70,7 @@
 2. Review the account and cart pages.
 3. Add the Gmail settings, then test the reset email, the 15 minute expiry and one full payment in Stripe test mode.
 4. Push the feature branch and add it to `main`. This also brings the password fixes.
-5. Check the user on every private API call, and add a real admin account.
+5. **Done:** check the user on every private API call, and add a real admin login.
 6. Calculate the order total on the server.
 7. Make the home page images smaller.
 8. Fix the stock and order problems, then update `PROJECT_REPORT.md` and the README.

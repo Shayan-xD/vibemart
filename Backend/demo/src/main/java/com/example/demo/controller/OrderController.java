@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.OrderDTO;
 import com.example.demo.dto.OrderResponseDTO;
+import com.example.demo.service.NotificationService;
 import com.example.demo.service.OrderService;
 import com.example.demo.service.TokenService;
 import org.springframework.http.HttpStatus;
@@ -16,10 +17,12 @@ import java.util.List;
 public class OrderController {
     private final OrderService orderService;
     private final TokenService tokenService;
+    private final NotificationService notificationService;
 
-    public OrderController(OrderService orderService, TokenService tokenService) {
+    public OrderController(OrderService orderService, TokenService tokenService, NotificationService notificationService) {
         this.orderService = orderService;
         this.tokenService = tokenService;
+        this.notificationService = notificationService;
     }
 
     @PostMapping
@@ -49,10 +52,11 @@ public class OrderController {
         return ResponseEntity.ok(orderService.getOrdersByUserEmail(userEmail));
     }
 
-    // The two admin requests below have no login check yet, because the admin screen has no login on the server
+    // The two requests below are for the admin only, see SecurityConfig
     @PatchMapping("/{orderId}/status")
     public ResponseEntity<OrderResponseDTO> updateOrderStatus(@PathVariable String orderId, @RequestParam String status) {
         OrderResponseDTO updatedOrder = orderService.updateOrderStatus(orderId, status);
+        notificationService.addOrderUpdate(updatedOrder);
         return ResponseEntity.ok(updatedOrder);
     }
 

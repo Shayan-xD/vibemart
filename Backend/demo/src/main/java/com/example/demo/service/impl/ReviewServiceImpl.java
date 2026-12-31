@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.transaction.Transactional;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -76,6 +77,14 @@ public class ReviewServiceImpl implements ReviewService {
         }
 
         Review review = reviewMapper.toEntity(reviewDTO);
+        // These are earned later, not sent by the browser
+        review.setVerified(false);
+        review.setBadge(null);
+        review.setLikes(0);
+        review.setHelpful(0);
+        review.setComments(0);
+        review.setLikedBy(new ArrayList<>());
+        review.setMarkedHelpfulBy(new ArrayList<>());
         review.setDate(LocalDate.now());
         review = reviewRepository.save(review);
         return reviewMapper.toDTO(review);
@@ -86,10 +95,10 @@ public class ReviewServiceImpl implements ReviewService {
     public ReviewResponseDTO updateReview(Long id, String userEmail, ReviewDTO reviewDTO) {
         validate(reviewDTO);
         Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Review not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This review no longer exists"));
 
         if (!review.getUserEmail().equals(userEmail)) {
-            throw new RuntimeException("Unauthorized");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change your own review");
         }
 
         review.setTitle(reviewDTO.getTitle());
@@ -104,10 +113,10 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional
     public void deleteReview(Long id, String userEmail) {
         Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Review not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This review no longer exists"));
 
         if (!review.getUserEmail().equals(userEmail)) {
-            throw new RuntimeException("Unauthorized");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change your own review");
         }
 
         reviewRepository.deleteById(id);
@@ -117,7 +126,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional
     public ReviewResponseDTO likeReview(Long id, String userEmail) {
         Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Review not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This review no longer exists"));
         if (review.getLikedBy().contains(userEmail)) {
             review.setLikes(Math.max(0, review.getLikes() - 1));
             review.getLikedBy().remove(userEmail);
@@ -132,7 +141,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional
     public ReviewResponseDTO markHelpful(Long id, String userEmail) {
         Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Review not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This review no longer exists"));
         if (review.getMarkedHelpfulBy().contains(userEmail)) {
             review.setHelpful(Math.max(0, review.getHelpful() - 1));
             review.getMarkedHelpfulBy().remove(userEmail);

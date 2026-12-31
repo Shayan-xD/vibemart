@@ -2,6 +2,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { apiError } from '../app/apiError';
+import { auth } from '../app/session';
 
 const API_BASE_URL = 'http://localhost:8080/api/reviews';
 
@@ -20,7 +21,6 @@ export const fetchReviews = createAsyncThunk(
       const lastFetch = state.reviews.lastFetch;
 
       if (!lastFetch || Date.now() - lastFetch >= 5000) {
-        console.log('fetchReviews: Sending request to GET /api/reviews/all');
         const response = await axios.get(`${API_BASE_URL}/all`);
         console.log('fetchReviews: API response', response.data);
         const normalizedReviews = response.data.map(review => ({
@@ -58,7 +58,6 @@ export const addReview = createAsyncThunk(
   'reviews/addReview',
   async (reviewData, { rejectWithValue }) => {
     try {
-      console.log('addReview: Input review payload', JSON.stringify(reviewData, null, 2));
       const payload = {
       userEmail: reviewData.userEmail,
       productId: reviewData.productId,
@@ -74,10 +73,7 @@ export const addReview = createAsyncThunk(
       helpful: 0
     };
       
-      console.log('addReview: Sending payload to POST /api/reviews', JSON.stringify(payload, null, 2));
-      const response = await axios.post(`${API_BASE_URL}`, payload, {
-        headers: { 'Content-Type': 'application/json' }
-      });
+      const response = await axios.post(`${API_BASE_URL}`, payload, auth());
       
       console.log('addReview: API response', response.data);
       return {
@@ -107,10 +103,7 @@ export const updateReview = createAsyncThunk(
         content: reviewData.content,
         rating: parseInt(reviewData.rating, 10)
       };
-      console.log(`updateReview: Sending payload to PUT /api/reviews/${reviewData.id}?userEmail=${reviewData.userEmail}`, JSON.stringify(payload, null, 2));
-      const response = await axios.put(`${API_BASE_URL}/${reviewData.id}?userEmail=${encodeURIComponent(reviewData.userEmail)}`, payload, {
-        headers: { 'Content-Type': 'application/json' }
-      });
+      const response = await axios.put(`${API_BASE_URL}/${reviewData.id}`, payload, auth());
       console.log('updateReview: API response', response.data);
       return {
         ...response.data,
@@ -131,8 +124,7 @@ export const deleteReview = createAsyncThunk(
   'reviews/deleteReview',
   async ({ id, userEmail }, { rejectWithValue }) => {
     try {
-      console.log(`deleteReview: Sending request to DELETE /api/reviews/${id}?userEmail=${userEmail}`);
-      await axios.delete(`${API_BASE_URL}/${id}?userEmail=${encodeURIComponent(userEmail)}`);
+      await axios.delete(`${API_BASE_URL}/${id}`, auth());
       console.log('deleteReview: Review deleted', id);
       return { id, userEmail };
     } catch (error) {
@@ -146,7 +138,6 @@ export const likeReview = createAsyncThunk(
   'reviews/likeReview',
   async ({ id, userEmail }, { rejectWithValue, getState }) => {
     try {
-      console.log(`likeReview: Sending request to POST /api/reviews/${id}/like?userEmail=${userEmail}`);
       const state = getState();
       const review = state.reviews.reviews.find(r => r.id === id);
       const isLiked = (review?.likedBy || []).some(email => email === userEmail);
@@ -159,7 +150,7 @@ export const likeReview = createAsyncThunk(
           : [...(review?.likedBy || []), userEmail]
       };
       
-      const response = await axios.post(`${API_BASE_URL}/${id}/like?userEmail=${encodeURIComponent(userEmail)}`);
+      const response = await axios.post(`${API_BASE_URL}/${id}/like`, null, auth());
       console.log('likeReview: API response', response.data);
       return {
         ...response.data,
@@ -181,7 +172,6 @@ export const markHelpful = createAsyncThunk(
   'reviews/markHelpful',
   async ({ id, userEmail }, { rejectWithValue, getState }) => {
     try {
-      console.log(`markHelpful: Sending request to POST /api/reviews/${id}/helpful?userEmail=${userEmail}`);
       const state = getState();
       const review = state.reviews.reviews.find(r => r.id === id);
       const isHelpful = (review?.markedHelpfulBy || []).some(email => email === userEmail);
@@ -194,7 +184,7 @@ export const markHelpful = createAsyncThunk(
           : [...(review?.markedHelpfulBy || []), userEmail]
       };
       
-      const response = await axios.post(`${API_BASE_URL}/${id}/helpful?userEmail=${encodeURIComponent(userEmail)}`);
+      const response = await axios.post(`${API_BASE_URL}/${id}/helpful`, null, auth());
       console.log('markHelpful: API response', response.data);
       return {
         ...response.data,
@@ -231,7 +221,6 @@ const reviewSlice = createSlice({
       .addCase(fetchReviews.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.payload;
-        console.log('fetchReviews: Rejected with error', action.payload);
       })
       .addCase(addReview.fulfilled, (state, action) => {
         const { id } = action.payload;
@@ -239,7 +228,6 @@ const reviewSlice = createSlice({
           state.reviews.push(action.payload);
         }
         state.status = 'succeeded';
-        console.log('addReview: Fulfilled with payload', action.payload);
       })
       .addCase(updateReview.fulfilled, (state, action) => {
         const index = state.reviews.findIndex(r => r.id === action.payload.id);
@@ -250,12 +238,10 @@ const reviewSlice = createSlice({
           state.reviews.push(action.payload);
         }
         state.status = 'succeeded';
-        console.log('updateReview: Fulfilled with payload', action.payload);
       })
       .addCase(deleteReview.fulfilled, (state, action) => {
         state.reviews = state.reviews.filter(r => r.id !== action.payload.id);
         state.status = 'succeeded';
-        console.log('deleteReview: Fulfilled with payload', action.payload);
       })
       .addCase(likeReview.pending, (state) => {
         state.status = 'loading';
@@ -267,12 +253,10 @@ const reviewSlice = createSlice({
           state.reviews[index] = action.payload;
         }
         state.status = 'succeeded';
-        console.log('likeReview: Fulfilled with payload', action.payload);
       })
       .addCase(likeReview.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.payload;
-        console.log('likeReview: Rejected with error', action.payload);
       })
       .addCase(markHelpful.pending, (state) => {
         state.status = 'loading';
@@ -284,12 +268,10 @@ const reviewSlice = createSlice({
           state.reviews[index] = action.payload;
         }
         state.status = 'succeeded';
-        console.log('markHelpful: Fulfilled with payload', action.payload);
       })
       .addCase(markHelpful.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.payload;
-        console.log('markHelpful: Rejected with error', action.payload);
       });
   }
 });

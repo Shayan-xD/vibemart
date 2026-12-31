@@ -1,5 +1,9 @@
 package com.example.demo.service.impl;
 
+import com.example.demo.model.Product;
+import com.example.demo.service.ProductService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import com.example.demo.dto.CartDTO;
 import com.example.demo.dto.CartItemDTO;
 import com.example.demo.model.Cart;
@@ -21,39 +25,34 @@ public class CartServiceImpl implements CartService {
 
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
+    private final ProductService productService;
 
-    public CartServiceImpl(CartRepository cartRepository, ProductRepository productRepository) {
+    public CartServiceImpl(CartRepository cartRepository, ProductRepository productRepository, ProductService productService) {
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
+        this.productService = productService;
     }
 
+    // What is in a cart is already out of the shop's stock, so both change together or not at all.
     @Override
     @Transactional
-    public CartDTO addItemToCart(String userEmail, CartItemDTO newItemDTO) {
+    public CartDTO addItemToCart(String userEmail, CartItemDTO newItem) {
+        requireQuantity(newItem.getQuantity(), 1);
+        Product product = productRepository.findById(newItem.getProductId())
+                .orElseThrow(() -> problem(HttpStatus.NOT_FOUND, "This product is no longer sold."));
+        takeStock(product.getId(), newItem.getQuantity());
+
         Cart cart = cartRepository.findByUserEmail(userEmail).orElseGet(() -> {
             Cart newCart = new Cart();
             newCart.setUserEmail(userEmail);
-            newCart.setCartItems(new ArrayList<>());
             return newCart;
         });
-
-        Optional<CartItem> existingItemOpt = cart.getCartItems().stream()
-                .filter(ci -> ci.getProductId().equals(newItemDTO.getProductId()))
-                .findFirst();
-
-        if (existingItemOpt.isPresent()) {
-            CartItem existingItem = existingItemOpt.get();
-            existingItem.setQuantity(existingItem.getQuantity() + newItemDTO.getQuantity());
+        CartItem inCart = find(cart, product.getId());
+        if (inCart != null) {
+            inCart.setQuantity(inCart.getQuantity() + newItem.getQuantity());
         } else {
-            CartItem newItem = new CartItem(
-                    newItemDTO.getProductId(),
-                    newItemDTO.getName(),
-                    newItemDTO.getPrice(),
-                    newItemDTO.getQuantity(),
-                    newItemDTO.getImage(),
-                    newItemDTO.getAddedAt()
-            );
-            cart.getCartItems().add(newItem);
+            cart.getCartItems().add(new CartItem(product.getId(), product.getName(),
+                    OrderTotals.price(product.getPrice()).doubleValue(), newItem.getQuantity(), product.getImage(), newItem.getAddedAt()));
         }
         cartRepository.save(cart);
         return toDTO(cart);
@@ -62,49 +61,67 @@ public class CartServiceImpl implements CartService {
     @Override
     @Transactional
     public CartDTO updateItemQuantity(String userEmail, Long productId, int quantity) {
-        Cart cart = cartRepository.findByUserEmail(userEmail).orElseThrow(() -> new RuntimeException("Cart not found"));
-        List<CartItem> updatedItems = new ArrayList<>();
-        for (CartItem item : cart.getCartItems()) {
-            if (item.getProductId().equals(productId)) {
-                if (quantity > 0) {
-                    item.setQuantity(quantity);
-                    updatedItems.add(item);
-                }
-                // if quantity <=0 item is removed by skipping
-            } else {
-                updatedItems.add(item);
-            }
+        requireQuantity(quantity, 0);
+        Cart cart = requireCart(userEmail);
+        CartItem item = find(cart, productId);
+        if (item != null) {
+            int change = quantity - item.getQuantity();
+            if (change > 0) takeStock(productId, change);
+            if (change < 0) returnStock(productId, -change);
+            if (quantity == 0) cart.getCartItems().remove(item);
+            else item.setQuantity(quantity);
+            cartRepository.save(cart);
         }
-        cart.setCartItems(updatedItems);
-        cartRepository.save(cart);
         return toDTO(cart);
     }
 
     @Override
     @Transactional
     public CartDTO removeItemFromCart(String userEmail, Long productId) {
-        Cart cart = cartRepository.findByUserEmail(userEmail).orElseThrow(() -> new RuntimeException("Cart not found"));
-        cart.setCartItems(cart.getCartItems().stream()
-                .filter(item -> !item.getProductId().equals(productId))
-                .collect(Collectors.toList()));
-        cartRepository.save(cart);
-        return toDTO(cart);
+        return updateItemQuantity(userEmail, productId, 0);
     }
 
     @Override
     @Transactional
     public void clearCart(String userEmail) {
-        Cart cart = cartRepository.findByUserEmail(userEmail).orElse(null);
-        if (cart != null) {
-            cart.setCartItems(new ArrayList<>());
+        cartRepository.findByUserEmail(userEmail).ifPresent(cart -> {
+            cart.getCartItems().forEach(item -> returnStock(item.getProductId(), item.getQuantity()));
+            cart.getCartItems().clear();
             cartRepository.save(cart);
+        });
+    }
+
+    private Cart requireCart(String userEmail) {
+        return cartRepository.findByUserEmail(userEmail).orElseThrow(() -> problem(HttpStatus.NOT_FOUND, "Your cart is empty."));
+    }
+
+    private static CartItem find(Cart cart, Long productId) {
+        return cart.getCartItems().stream().filter(item -> productId.equals(item.getProductId())).findFirst().orElse(null);
+    }
+
+    private static void requireQuantity(int quantity, int min) {
+        if (quantity < min || quantity > 10_000) {
+            throw problem(HttpStatus.BAD_REQUEST, "Choose a valid quantity.");
         }
     }
 
-    @Override
-    @Transactional
-    public void clearAllCarts() {
-        cartRepository.deleteAll();
+    private void takeStock(Long productId, int quantity) {
+        try {
+            productService.reduceProductQuantity(productId, quantity);
+        } catch (RuntimeException e) {
+            throw problem(HttpStatus.CONFLICT, "There is not enough stock left.");
+        }
+    }
+
+    // A product that is no longer sold has no stock to give back to
+    private void returnStock(Long productId, int quantity) {
+        if (productRepository.existsById(productId)) {
+            productService.increaseProductQuantity(productId, quantity);
+        }
+    }
+
+    private static ResponseStatusException problem(HttpStatus status, String message) {
+        return new ResponseStatusException(status, message);
     }
 
     @Override

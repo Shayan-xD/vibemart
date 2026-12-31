@@ -1,17 +1,19 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
 import { apiError } from "../app/apiError";
-import { getToken } from "../app/session";
+import { adminApi } from "../app/adminApi";
+import { auth } from "../app/session";
 import { addOrderNotification } from "./notificationSlice";
 
 const API = "http://localhost:8080/api";
-const auth = () => ({ headers: { Authorization: `Bearer ${getToken()}` } });
 
 const initialState = {
   orders: [], // the shopper's own orders
   ordersOf: null, // whose orders these are, once they have loaded
   ordersError: null,
-  allOrders: [], // every order, for the admin screen
+  allOrders: [], // every order, for the admin panel
+  allOrdersAt: null, // when they last loaded
+  allOrdersError: null,
   loading: false,
   error: null,
 };
@@ -73,81 +75,22 @@ export const cancelOrder = createAsyncThunk("orders/cancelOrder", async (orderId
   }
 });
 
-// Async thunk for fetching all orders
-export const fetchAllOrders = createAsyncThunk(
-  "orders/fetchAllOrders",
-  async (_, { rejectWithValue }) => {
-    try {
-      const response = await fetch("http://localhost:8080/api/orders/getAllOrders", {
-        method: "GET",
-        headers: { "Content-Type": "application/json" },
-      });
-
-      let result;
-      try {
-        result = await response.json();
-      } catch {
-        const text = await response.text();
-        return rejectWithValue(text || "Failed to fetch all orders");
-      }
-
-      if (!response.ok) {
-        return rejectWithValue(result?.message || "Failed to fetch all orders");
-      }
-
-      return result;
-    } catch (error) {
-      return rejectWithValue(error.message || "Failed to fetch all orders");
-    }
+// The two below are for the admin only. The server also tells the shopper about the new status.
+export const fetchAllOrders = createAsyncThunk("orders/fetchAllOrders", async (_, { rejectWithValue }) => {
+  try {
+    return (await adminApi.get("/orders/getAllOrders")).data;
+  } catch (error) {
+    return rejectWithValue(apiError(error, "The orders did not load. Try again."));
   }
-);
+});
 
-// Async thunk for updating order status
-export const updateOrderStatusWithNotification = createAsyncThunk(
-  "orders/updateOrderStatusWithNotification",
-  async ({ orderId, status }, { dispatch, getState, rejectWithValue }) => {
-    try {
-      const state = getState();
-      const order = state.orders.allOrders.find((o) => o.orderId === orderId) || 
-                   state.orders.orders.find((o) => o.orderId === orderId);
-
-      if (!order) {
-        throw new Error("Order not found");
-      }
-
-      const response = await fetch(`http://localhost:8080/api/orders/${orderId}/status?status=${status}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-      });
-
-      let result;
-      try {
-        result = await response.json();
-      } catch {
-        const text = await response.text();
-        return rejectWithValue(text || "Failed to update order status");
-      }
-
-      if (!response.ok) {
-        return rejectWithValue(result?.message || "Failed to update order status");
-      }
-
-      // Add notification
-      dispatch(
-        addOrderNotification({
-          userEmail: order.userEmail,
-          orderId,
-          totalAmount: order.totalAmount,
-          status,
-        })
-      );
-
-      return result;
-    } catch (error) {
-      return rejectWithValue(error.message || "Failed to update order status");
-    }
+export const updateOrderStatus = createAsyncThunk("orders/updateOrderStatus", async ({ orderId, status }, { rejectWithValue }) => {
+  try {
+    return (await adminApi.patch(`/orders/${encodeURIComponent(orderId)}/status`, null, { params: { status } })).data;
+  } catch (error) {
+    return rejectWithValue(apiError(error, "The status was not changed. Try again."));
   }
-);
+});
 
 const saveOrder = (state, action) => {
   const index = state.orders.findIndex((order) => order.orderId === action.payload.orderId);
@@ -174,42 +117,16 @@ const orderSlice = createSlice({
       .addCase(fetchOrdersByUser.rejected, (state, action) => {
         state.ordersError = action.payload || "Your orders did not load. Try again.";
       })
-      .addCase(updateOrderStatusWithNotification.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
-      .addCase(updateOrderStatusWithNotification.fulfilled, (state, action) => {
-        const updatedOrder = action.payload;
-        
-        // Update in orders array (user-specific)
-        const orderIndex = state.orders.findIndex((o) => o.orderId === updatedOrder.orderId);
-        if (orderIndex !== -1) {
-          state.orders[orderIndex] = { ...state.orders[orderIndex], ...updatedOrder };
-        }
-        
-        // Update in allOrders array (admin view)
-        const allOrderIndex = state.allOrders.findIndex((o) => o.orderId === updatedOrder.orderId);
-        if (allOrderIndex !== -1) {
-          state.allOrders[allOrderIndex] = { ...state.allOrders[allOrderIndex], ...updatedOrder };
-        }
-        
-        state.loading = false;
-      })
-      .addCase(updateOrderStatusWithNotification.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload || "Failed to update order status";
-      })
-      .addCase(fetchAllOrders.pending, (state) => {
-        state.loading = true;
-        state.error = null;
+      .addCase(updateOrderStatus.fulfilled, (state, action) => {
+        state.allOrders = state.allOrders.map((order) => (order.orderId === action.payload.orderId ? action.payload : order));
       })
       .addCase(fetchAllOrders.fulfilled, (state, action) => {
         state.allOrders = action.payload;
-        state.loading = false;
+        state.allOrdersAt = Date.now();
+        state.allOrdersError = null;
       })
       .addCase(fetchAllOrders.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload || "Failed to fetch all orders";
+        state.allOrdersError = action.payload;
       });
   },
 });

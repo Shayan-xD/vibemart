@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { apiError } from '../app/apiError';
+import { auth } from '../app/session';
 import { LogOut } from './userSlice';
 
 const API_BASE_URL = 'http://localhost:8080/api/notifications';
@@ -11,7 +12,7 @@ export const fetchUserNotifications = createAsyncThunk(
   'notifications/fetchUserNotifications',
   async (userEmail, { rejectWithValue }) => {
     try {
-      return (await axios.get(forUser(userEmail))).data;
+      return (await axios.get(forUser(userEmail), auth())).data;
     } catch (error) {
       return rejectWithValue(apiError(error, 'Could not load your notifications'));
     }
@@ -24,7 +25,7 @@ export const addNotification = createAsyncThunk(
     try {
       // The API stores "data" as text
       const payload = { type, title, message, userEmail, data: JSON.stringify(data || {}) };
-      return (await axios.post(API_BASE_URL, payload)).data;
+      return (await axios.post(API_BASE_URL, payload, auth())).data;
     } catch (error) {
       return rejectWithValue(apiError(error, 'Could not save the notification'));
     }
@@ -35,7 +36,7 @@ export const markAsRead = createAsyncThunk(
   'notifications/markAsRead',
   async (id, { rejectWithValue }) => {
     try {
-      await axios.patch(`${API_BASE_URL}/${id}/read`);
+      await axios.patch(`${API_BASE_URL}/${id}/read`, null, auth());
       return id;
     } catch (error) {
       return rejectWithValue(apiError(error, 'Could not mark the notification as read'));
@@ -47,7 +48,7 @@ export const markAllAsRead = createAsyncThunk(
   'notifications/markAllAsRead',
   async (userEmail, { rejectWithValue }) => {
     try {
-      await axios.patch(`${forUser(userEmail)}/read-all`);
+      await axios.patch(`${forUser(userEmail)}/read-all`, null, auth());
       return userEmail;
     } catch (error) {
       return rejectWithValue(apiError(error, 'Could not mark notifications as read'));
@@ -59,7 +60,7 @@ export const removeNotification = createAsyncThunk(
   'notifications/removeNotification',
   async (id, { rejectWithValue }) => {
     try {
-      await axios.delete(`${API_BASE_URL}/${id}`);
+      await axios.delete(`${API_BASE_URL}/${id}`, auth());
       return id;
     } catch (error) {
       return rejectWithValue(apiError(error, 'Could not delete the notification'));
@@ -71,7 +72,7 @@ export const clearUserNotifications = createAsyncThunk(
   'notifications/clearUserNotifications',
   async (userEmail, { rejectWithValue }) => {
     try {
-      await axios.delete(forUser(userEmail));
+      await axios.delete(forUser(userEmail), auth());
       return userEmail;
     } catch (error) {
       return rejectWithValue(apiError(error, 'Could not clear your notifications'));

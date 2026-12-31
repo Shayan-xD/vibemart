@@ -26,3 +26,4 @@ Thumbs.db
 
 # Local secrets (never commit)
 Backend/demo/secrets.properties
+Backend/demo/secrets.properties.tmp
