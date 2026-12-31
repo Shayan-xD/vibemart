@@ -1,75 +1,156 @@
-<p align="center">
-  <img src="docs/images/header.svg" width="100%" alt="VibeMart, a full-stack online shop built with React and Spring Boot. Tape runs across a parcel through the order steps from placed to delivered.">
-</p>
+<div align="center">
 
-<p align="center">
-  <img src="https://img.shields.io/badge/React-19-4B0082?logo=react&logoColor=61DAFB" alt="React 19">
-  <img src="https://img.shields.io/badge/Redux_Toolkit-2-4B0082?logo=redux&logoColor=C7A8FF" alt="Redux Toolkit 2">
-  <img src="https://img.shields.io/badge/Tailwind_CSS-3-4B0082?logo=tailwindcss&logoColor=38BDF8" alt="Tailwind CSS 3">
-  <img src="https://img.shields.io/badge/Java-21-4B0082?logo=openjdk&logoColor=white" alt="Java 21">
-  <img src="https://img.shields.io/badge/Spring_Boot-3.3-4B0082?logo=springboot&logoColor=6DB33F" alt="Spring Boot 3.3">
-  <img src="https://img.shields.io/badge/MySQL-8-4B0082?logo=mysql&logoColor=white" alt="MySQL 8">
-  <img src="https://img.shields.io/badge/Stripe-test_mode-4B0082?logo=stripe&logoColor=white" alt="Stripe in test mode">
-</p>
+<img src="docs/images/logo.png" alt="VibeMart logo" width="84">
 
-**VibeMart is a complete online shop: a storefront people can buy from, and the admin panel to run it.** Shoppers browse, pay by card and follow their order as a parcel that gets taped shut step by step. The admin handles orders, stock, customers, reviews and reports.
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/title-dark.svg">
+    <img src="docs/images/title-light.svg" alt="VibeMart" width="460">
+  </picture>
+</h1>
 
-- **One order, start to finish.** Cart, stock, Stripe payment, status updates and notifications all work together.
-- **The server decides.** Prices, totals and payment status are never taken from the browser.
-- **Two separate designs.** The shop has its own parcel look. The admin panel is a calm business dashboard with light and dark mode.
+**A full-stack online shop, from the first click to the delivered parcel.**
 
-<p align="center">
-  <img src="docs/images/shopping-flow.gif" width="720" alt="Shopping flow: browse products, open one, add it to the cart, fill in the checkout, and follow an order that has shipped">
-</p>
-<p align="center"><sub>Every customer, address, order and review in these pictures is made up. The card number is Stripe's public test card.</sub></p>
+![React](https://img.shields.io/badge/React-19.1-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Redux Toolkit](https://img.shields.io/badge/Redux_Toolkit-2.8-764ABC?style=flat-square&logo=redux&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-0F172A?style=flat-square&logo=tailwindcss&logoColor=38BDF8)
+![Java](https://img.shields.io/badge/Java-21-E76F00?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3.13-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql&logoColor=white)
+![Stripe](https://img.shields.io/badge/Stripe-Test_mode-635BFF?style=flat-square&logo=stripe&logoColor=white)
 
-[Store](#the-store) · [Admin panel](#the-admin-panel) · [Architecture](#architecture) · [Security](#security-highlights) · [Tech stack](#tech-stack) · [Run it yourself](#run-it-yourself)
+[Screenshots](#screenshots) •
+[Features](#features) •
+[How checkout works](#how-checkout-works) •
+[Security](#security) •
+[Tech stack](#tech-stack) •
+[Getting started](#getting-started) •
+[Roadmap](#roadmap)
 
-## The store
+</div>
 
-| Product page | Checkout |
-| --- | --- |
-| ![Product page with photos, rating, price and stock](docs/images/product.webp) | ![Checkout with a Stripe card field and the order packed in a box](docs/images/checkout.webp) |
-| **Order as a parcel** | **Reviews** |
-| ![A shipped order, with tape showing how far it has come](docs/images/order.webp) | ![Customer reviews with a rating summary](docs/images/reviews.webp) |
+## Overview
 
-**What shoppers can do**
+VibeMart is a complete shop: a storefront people can buy from, and the admin panel to run it.
+Shoppers pay by card and follow their order as a parcel that gets taped shut step by step.
+The server decides every price, total and payment, so the browser is never trusted with money.
 
-- Search, sort and filter products by category, price, rating and availability. No account needed to look around.
-- Add products to a cart that is saved to their account, and see tax and shipping before they pay.
-- Pay by card with Stripe. A declined card can be tried again on the same order.
-- Follow each order from placed to delivered, cancel it before it is paid, buy it again or print a receipt.
-- Write, edit and delete their own reviews, and mark other reviews as helpful.
-- Get notifications about their cart and orders.
-- Sign up, log in, edit their name and address, and reset a forgotten password by email.
+<div align="center">
 
-The whole shop works on phones, and animations switch off for people who prefer reduced motion.
+<img src="docs/images/shopping-flow.gif" width="720" alt="Shopping flow: browse products, open one, add it to the cart, fill in the checkout, and follow a shipped order">
 
-<p align="center">
-  <img src="docs/images/mobile.webp" width="760" alt="Home, product list and order pages on a phone">
-</p>
+<sub>All customers, orders and reviews shown are made up. The card is Stripe's public test card.</sub>
 
-## The admin panel
+</div>
 
-![Admin overview with sales, orders and order status](docs/images/admin-overview.webp)
+## Screenshots
 
-| Orders | Reports in dark mode |
-| --- | --- |
-| ![Order list with status tabs, search and filters](docs/images/admin-orders.webp) | ![Reports by month and category in dark mode](docs/images/admin-reports-dark.webp) |
-| **Products** | **Customers** |
-| ![Product list with stock levels and sellers](docs/images/admin-products.webp) | ![Customer list with orders and money paid](docs/images/admin-customers.webp) |
+| Product page | Order tracking |
+| :---: | :---: |
+| ![Product page with photos, rating, price and stock](docs/images/product.webp) | ![A shipped order drawn as a parcel, with tape showing its progress](docs/images/order.webp) |
+| **Admin overview** | **Admin reports, dark mode** |
+| ![Admin overview with sales, orders and order status](docs/images/admin-overview.webp) | ![Admin reports by month and category in dark mode](docs/images/admin-reports-dark.webp) |
 
-**What the admin can do**
+<details>
+<summary><b>More screenshots</b>: phone, home, checkout, reviews and admin lists</summary>
+<br>
 
-- **Overview:** sales, orders, average order and customers, compared with the period before.
-- **Orders:** search and filter, move an order to its next step, print a packing slip.
-- **Products:** add, edit and delete, with photo upload. Alerts for low stock and sold-out products.
-- **Customers and sellers:** see what each customer ordered and paid, and what each seller sold. Add or edit sellers, or make them inactive.
-- **Reviews:** hide or delete the ones that break the rules.
-- **Reports:** sales by period, category and seller.
-- Export lists and reports as CSV.
+![Home, product list and order pages on a phone](docs/images/mobile.webp)
 
-## Architecture
+| Home | All products |
+| :---: | :---: |
+| ![Home page](docs/images/home.webp) | ![Product list with filters](docs/images/products.webp) |
+| **Checkout** | **Reviews** |
+| ![Checkout with a Stripe card field](docs/images/checkout.webp) | ![Customer reviews with a rating summary](docs/images/reviews.webp) |
+| **Admin orders** | **Admin products** |
+| ![Order list with status tabs and filters](docs/images/admin-orders.webp) | ![Product list with stock levels](docs/images/admin-products.webp) |
+
+![Customer list with orders and money paid](docs/images/admin-customers.webp)
+
+</details>
+
+## Features
+
+**For shoppers**
+
+|  | Feature | What you can do |
+| --- | --- | --- |
+| 🔎 | **Browse** | Search, sort and filter by category, price, rating and availability, without an account |
+| 🛒 | **Cart** | Keep a cart in your account, with tax and shipping shown before you pay |
+| 💳 | **Checkout** | Pay by card with Stripe, and try again on the same order if a card is declined |
+| 📦 | **Orders** | Follow each parcel, cancel before paying, buy again or print a receipt |
+| ⭐ | **Reviews** | Write, edit and delete your reviews, and mark others as helpful |
+| 🔔 | **Notifications** | Get updates about your cart and orders |
+| 👤 | **Account** | Edit your name and address, and reset a forgotten password by email |
+
+**For the admin**
+
+|  | Feature | What you can do |
+| --- | --- | --- |
+| 📊 | **Overview** | See sales, orders and customers, compared with the period before |
+| 🚚 | **Orders** | Search, filter, move an order to its next step and print a packing slip |
+| 🏷️ | **Products** | Add, edit and delete products with photos, and get low-stock alerts |
+| 👥 | **Customers** | See what each customer ordered and paid |
+| 🏪 | **Sellers** | Add or edit sellers, make them inactive and see their sales |
+| 🛡️ | **Reviews** | Hide or delete reviews that break the rules |
+| 📈 | **Reports** | Compare sales by period, category and seller |
+| 🌙 | **Everywhere** | Light and dark mode, and CSV export for lists and reports |
+
+## How checkout works
+
+An order becomes paid only when Stripe confirms the money, never because the browser says so. If a price changed, the shopper sees the new total before paying.
+
+```mermaid
+flowchart TD
+    A["Shopper presses Pay"] --> B["Server works out the total<br/>and holds the stock"]
+    B --> C["Card details go straight to Stripe"]
+    C --> D{"Card accepted?"}
+    D -- "No, try again" --> C
+    D -- Yes --> E["Stripe sends a signed message"]
+    E --> F{"Signature, amount and<br/>currency correct?"}
+    F -- Yes --> G["Order confirmed"]
+    F -- No --> H["Order stays unpaid"]
+```
+
+## Security
+
+|  | Area | How it is protected |
+| --- | --- | --- |
+| 💳 | **Payments** | Card numbers never reach the VibeMart server, and payment messages must carry Stripe's signature |
+| 🔑 | **Passwords** | Saved as BCrypt hashes. Reset links work once, expire after 15 minutes and are stored only as a hash |
+| 🚪 | **Admin** | Separate login with limited tries, checked by the server on every admin request |
+| 🙈 | **Private data** | Shoppers only reach their own cart, orders and notifications. Reviews never reveal other people's emails |
+| 🔒 | **Order changes** | The order's database row is locked while it is paid, cancelled or updated, so two actions can't clash |
+
+## Tech stack
+
+**Frontend**
+
+| Technology | Version | Used for |
+| --- | --- | --- |
+| React | 19.1 | UI |
+| Redux Toolkit | 2.8 | Shared state and API calls |
+| React Router | 7.8 | Pages |
+| Tailwind CSS | 3.4 | Store styling |
+| Chart.js | 4.5 | Admin charts |
+| Stripe Elements | | Card form |
+
+**Backend**
+
+| Technology | Version | Used for |
+| --- | --- | --- |
+| Java | 21 | Language |
+| Spring Boot | 3.3.13 | REST API |
+| Spring Security + JJWT | 0.12.6 (JJWT) | Admin rules, signed tokens, BCrypt passwords |
+| Spring Data JPA / Hibernate | Managed by Spring Boot | Saving and reading data |
+| MySQL | 8.0 | Database |
+| MapStruct | 1.6.2 | Entity and DTO mapping |
+| Stripe Java | 26.2.0 | Payments and webhooks |
+| Cloudinary | 1.39.0 | Product photos |
+
+<details>
+<summary><b>Architecture diagram</b></summary>
+<br>
 
 ```mermaid
 flowchart TB
@@ -94,70 +175,39 @@ flowchart TB
     Services --> Gmail["Gmail: reset emails"]
 ```
 
-**How a payment stays honest**
-
-```mermaid
-sequenceDiagram
-    participant S as Shopper
-    participant A as VibeMart API
-    participant P as Stripe
-    S->>A: Place order
-    A->>A: Work out the total from the shop's own prices
-    S->>A: Start payment
-    A->>P: Create a payment for that total
-    S->>P: Send card details
-    P->>A: Signed message: payment succeeded
-    A->>A: Check signature, amount and currency
-    A-->>S: Order confirmed
-```
-
-## Security highlights
-
-- **Payments:** an order counts as paid only when Stripe confirms it, with the right amount and currency. Card numbers go straight to Stripe and never reach the VibeMart server.
-- **Totals:** the server works out every price, tax and shipping cost itself. If a price changed, the shopper sees the new total before paying.
-- **Passwords:** stored as BCrypt hashes. The admin password is replaced by its hash the first time the server starts.
-- **Admin access:** a separate login, checked by the server on every admin request. Tries are limited, and changing the password ends older admin logins.
-- **Private data:** shoppers can only open their own cart, orders and notifications. Public reviews never include other people's email addresses.
-- **Password reset:** links work once and expire after 15 minutes. Only a SHA-256 hash of the link's token is saved, and requests are limited.
-- **Order changes:** the order's database row is locked while it is paid, cancelled or updated, so two actions can't clash.
-- **Secrets:** kept in a local file that Git ignores.
-
-## Tech stack
-
-| Part | Built with |
-| --- | --- |
-| Frontend | React 19, Redux Toolkit, React Router 7, Tailwind CSS 3, Chart.js, Axios |
-| Backend | Java 21, Spring Boot 3.3, Spring Security, Spring Data JPA, MapStruct, JJWT |
-| Database | MySQL 8 |
-| Services | Stripe (payments), Cloudinary (product photos), Gmail (password reset emails) |
-
-<details>
-<summary><b>Folder structure</b></summary>
-
-```text
-Backend/demo/
-  secrets.properties.example       settings to copy and fill in
-  src/main/java/com/example/demo/
-    controller/  service/  repository/  model/  dto/  mapper/  config/
-Frontend/react-Ecommerce/
-  src/
-    app/         shared logic, such as prices, orders and CSV
-    components/  store, cart, orders, forms and AdminComponents
-    features/    Redux slices
-    style/       store and admin styles
-  licenses/      licence of the code that isn't ours
-docs/images/     pictures in this README
-```
-
 </details>
 
-## Run it yourself
+## Project structure
 
-The project runs on your own computer, on ports 3000 and 8080.
+```text
+vibemart/
+├── Backend/demo/
+│   ├── secrets.properties.example    Settings to copy and fill in
+│   └── src/main/java/com/example/demo/
+│       ├── controller/               REST endpoints
+│       ├── service/                  Orders, stock, payments, tokens
+│       ├── repository/               Spring Data JPA
+│       ├── model/  dto/  mapper/     Entities and what the API sends
+│       └── config/                   Security, Stripe, Cloudinary
+├── Frontend/react-Ecommerce/
+│   ├── licenses/                     TailAdmin licence
+│   └── src/
+│       ├── app/                      Shared logic: prices, orders, CSV
+│       ├── components/               Store, cart, orders, forms, admin
+│       ├── features/                 Redux slices
+│       └── style/                    Store and admin styles
+└── docs/images/                      Pictures in this README
+```
 
-**You need:** Java 21, Maven, Node.js 20 or newer, MySQL 8, the [Stripe CLI](https://docs.stripe.com/stripe-cli), and free [Stripe](https://stripe.com) and [Cloudinary](https://cloudinary.com) accounts.
+## Getting started
 
-### 1. Get the code and create the database
+**You need** JDK 21, Maven, Node.js 20 or newer, MySQL 8, the [Stripe CLI](https://docs.stripe.com/stripe-cli), and free [Stripe](https://stripe.com) and [Cloudinary](https://cloudinary.com) accounts.
+
+Open each step in order. The shop runs on your own computer, on ports 3000 and 8080.
+
+<details>
+<summary><b>1. Get the code and create the database</b></summary>
+<br>
 
 ```bash
 git clone https://github.com/Shayan-xD/vibemart.git
@@ -167,29 +217,39 @@ mysql -u root -p -e "CREATE DATABASE vibemart"
 
 The backend creates the tables the first time it starts.
 
-### 2. Fill in your settings
+</details>
+
+<details>
+<summary><b>2. Fill in your settings</b></summary>
+<br>
 
 ```bash
 cd Backend/demo
 cp secrets.properties.example secrets.properties
 ```
 
-Open `secrets.properties` and fill in your own values. Git ignores this file, so never put real values in the example file.
+Fill in your own values in `secrets.properties`. Git ignores this file. Never put real values in the example file.
 
 | Setting | Where it comes from |
 | --- | --- |
 | `spring.datasource.username`, `spring.datasource.password` | Your MySQL login |
 | `jwt.secret` | A random value: `openssl rand -base64 64 \| tr -d '\n'` |
 | `stripe.secret.key` | Stripe dashboard in **test mode**, starts with `sk_test_` |
-| `stripe.webhook.secret` | Step 3 below |
+| `stripe.webhook.secret` | Step 3 |
 | `cloudinary.*` | Cloudinary dashboard |
-| `spring.mail.*` | A Gmail address and an app password. Only needed for reset emails. |
-| `admin.email`, `admin.password` | Choose your own. The password needs at least 12 characters. |
+| `spring.mail.*` | A Gmail address and an app password, only needed for reset emails |
+| `admin.email`, `admin.password` | Your choice. The password needs at least 12 characters |
 
-### 3. Connect Stripe in test mode
+The first start replaces the admin password in the file with its hash. To change it later, add a new `admin.password=` line and restart. Older admin logins then stop working.
 
-1. Put your own publishable test key (`pk_test_...`) in `loadStripe(...)` in `Frontend/react-Ecommerce/src/components/CartComponents/Checkout.js`. It must belong to the same Stripe account as your secret key.
-2. Log in once with `stripe login`, then keep this running in its own terminal:
+</details>
+
+<details>
+<summary><b>3. Connect Stripe in test mode</b></summary>
+<br>
+
+1. In `Frontend/react-Ecommerce/src/components/CartComponents/Checkout.js`, put your own publishable test key (`pk_test_...`) in `loadStripe(...)`. It must come from the same Stripe account as your secret key.
+2. Run `stripe login` once, then keep this running in its own terminal:
 
    ```bash
    stripe listen --forward-to localhost:8080/api/payments/webhook
@@ -197,33 +257,55 @@ Open `secrets.properties` and fill in your own values. Git ignores this file, so
 
 3. Copy the `whsec_...` value it prints into `stripe.webhook.secret`.
 
-Without this step running, a payment goes through at Stripe but its message can't reach the shop.
+</details>
 
-### 4. Start the backend and the frontend
+<details>
+<summary><b>4. Start the backend and the frontend</b></summary>
+<br>
+
+From `Backend/demo`:
 
 ```bash
-cd Backend/demo
 mvn spring-boot:run
 ```
 
-In another terminal, from the project folder:
+In a second terminal, from `Frontend/react-Ecommerce`:
 
 ```bash
-cd Frontend/react-Ecommerce
 npm install
 npm start
 ```
 
-### 5. Add your first products
+</details>
 
-The shop starts empty. Log in at `http://localhost:3000/adminDashboard` with your admin email and password, add a seller, then add products. The shop itself is at `http://localhost:3000`.
+<details>
+<summary><b>5. Add products and try a payment</b></summary>
+<br>
 
-To test a payment, use card `4242 4242 4242 4242` with any future date and any security code. Card `4000 0000 0000 0002` is declined. No real money moves in test mode.
+The shop starts empty. Log in at `http://localhost:3000/adminDashboard`, add a seller, then add products. The shop is at `http://localhost:3000`.
 
-**Changing the admin password:** add a new `admin.password=` line to `secrets.properties` and restart the backend.
+| Test card | Result |
+| --- | --- |
+| `4242 4242 4242 4242` | Accepted |
+| `4000 0000 0000 0002` | Declined |
+
+Use any future date and any security code. No real money moves in test mode.
+
+</details>
+
+## Roadmap
+
+- [ ] **Online demo:** host the shop so it can be tried without installing anything
+- [ ] **Automated tests:** cover orders, stock and payments
+- [ ] **Flexible addresses:** move the API and website addresses out of the code and into settings
+- [ ] **Abandoned carts:** return held stock when a cart is left for a long time
+
+## Author
+
+**Muhammad Shayan Chughtai**
+
+[GitHub](https://github.com/Shayan-xD) • [LinkedIn](https://www.linkedin.com/in/shayanchughtai)
 
 ## Credits
 
-The admin panel's layout and icons are based on [TailAdmin's free React dashboard](https://github.com/TailAdmin/free-react-tailwind-admin-dashboard), copyright © 2023 TailAdmin, used under the MIT licence. The full licence is in [`Frontend/react-Ecommerce/licenses/TailAdmin.txt`](Frontend/react-Ecommerce/licenses/TailAdmin.txt).
-
-The fonts are Barlow, Barlow Condensed and Figtree, under the SIL Open Font License.
+The admin panel's layout and icons are based on [TailAdmin's free React dashboard](https://github.com/TailAdmin/free-react-tailwind-admin-dashboard), © 2023 TailAdmin, [MIT licence](Frontend/react-Ecommerce/licenses/TailAdmin.txt). Fonts: Barlow, Barlow Condensed and Figtree, SIL Open Font License.
