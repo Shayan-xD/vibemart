@@ -59,7 +59,7 @@
 
 **Medium**
 
-8. The home page uses about 25 MB of images. The largest are about 2.6 MB each.
+8. **Done:** the home page uses small images. The old large ones are removed.
 9. Paid orders show "Unknown" in the order history, because the "confirmed" status has no label.
 10. Opening `/orders` while logged out leads to `/login`, a page that does not exist.
 11. `main` shows the wrong total on the order detail page. The feature branch changes this page to fix it.
@@ -72,5 +72,5 @@
 4. Push the feature branch and add it to `main`. This also brings the password fixes.
 5. **Done:** check the user on every private API call, and add a real admin login.
 6. Calculate the order total on the server.
-7. Make the home page images smaller.
+7. **Done:** make the home page images smaller.
 8. Fix the stock and order problems, then update `PROJECT_REPORT.md` and the README.
