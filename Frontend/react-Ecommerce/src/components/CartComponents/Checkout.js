@@ -2,23 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { loadStripe } from '@stripe/stripe-js';
 import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js';
-import { FaTimes } from 'react-icons/fa';
 import { addressLines } from '../../app/address';
 import { formatPrice } from '../../app/catalog';
 import { isPaid } from '../../app/orders';
 import { fetchCartByUserEmail } from '../../features/cartSlice';
 import { fetchOrder, placeOrder, startPayment } from '../../features/orderSlice';
-import { FormMessage, SubmitButton } from '../forms/Fields';
+import CartBox from './CartBox';
+import CartTotals, { ShippingTape } from './CartTotals';
 
 const stripePromise = loadStripe('pk_test_51RynqpJMgS2d0LaxZbX0K4jUXtumcFaCTq5p27LPauqs0dt6cIOXA3d68qsnTpbCImeqt5sigEJ8qZWbRMzLdG4R00CnHZGoib');
 
 const CARD_OPTIONS = {
   hidePostalCode: true,
   style: {
-    base: { fontSize: '16px', color: '#171717', '::placeholder': { color: '#737373' } },
+    base: { fontFamily: 'Barlow, sans-serif', fontSize: '18px', color: '#2A0050', '::placeholder': { color: '#6B4C8C' } },
     invalid: { color: '#b91c1c' },
   },
 };
+
+const FONTS = [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Barlow&display=swap' }];
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -91,22 +93,22 @@ function PaymentForm({ order, orderId, setOrderId, userEmail, busy, setBusy, onP
   };
 
   return (
-    <form noValidate onSubmit={pay} className="space-y-5">
-      <div>
-        <p className="mb-1 text-sm font-medium">Card details</p>
-        <div className="rounded border border-neutral-400 px-3 py-3 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
-          <CardElement
-            options={CARD_OPTIONS}
-            onChange={(event) => {
-              setError(event.error?.message || '');
-              setCardComplete(event.complete);
-            }}
-          />
-        </div>
-        <p className="mt-1 text-[13px] text-neutral-600">Your card is handled by Stripe. VibeMart never sees the number.</p>
+    <form noValidate onSubmit={pay}>
+      <p className="mb-2 font-semibold">Card details</p>
+      <div className="checkout-card">
+        <CardElement
+          options={CARD_OPTIONS}
+          onChange={(event) => {
+            setError(event.error?.message || '');
+            setCardComplete(event.complete);
+          }}
+        />
       </div>
-      <FormMessage>{error}</FormMessage>
-      <SubmitButton busy={busy || !stripe} busyText={busy ? 'Processing payment...' : 'Loading...'}>Pay {formatPrice(total)}</SubmitButton>
+      <p className="mt-2">Your card is handled by Stripe. VibeMart never sees the number.</p>
+      {error && <p role="alert" className="store-fade checkout-error">{error}</p>}
+      <button type="submit" aria-disabled={busy || !stripe} className="tape-button checkout-pay">
+        {busy ? 'Processing payment...' : stripe ? `Pay ${formatPrice(total)}` : 'Loading...'}
+      </button>
     </form>
   );
 }
@@ -114,11 +116,13 @@ function PaymentForm({ order, orderId, setOrderId, userEmail, busy, setBusy, onP
 // Not a native dialog on purpose: Stripe opens the bank's check in its own layer, and a native
 // dialog would cover it and block clicks.
 // `order` is { items, address, total } for a new order. With an `orderId` it pays for that order.
+// `totals` are the separate amounts of a new order.
 // onClose gets the order id when an unpaid order was left behind.
-export default function Checkout({ order, userEmail, onClose, onPaid }) {
+export default function Checkout({ order, totals, taxRate, userEmail, onClose, onPaid }) {
   const panel = useRef(null);
   const [busy, setBusy] = useState(false);
   const [orderId, setOrderId] = useState(order.orderId);
+  const [street, ...place] = addressLines(order.address);
   const close = () => !busy && onClose(orderId);
 
   useEffect(() => {
@@ -146,27 +150,29 @@ export default function Checkout({ order, userEmail, onClose, onPaid }) {
   };
 
   return (
-    <div className="store checkout-layer" onKeyDown={onKeyDown} onMouseDown={(event) => event.target === event.currentTarget && close()}>
-      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="checkout-title" className="checkout-panel px-5 pb-8 pt-4 outline-none sm:px-8 sm:pt-7">
-        <header className="flex items-center justify-between">
-          <h2 id="checkout-title" className="text-2xl font-medium">{order.orderId ? 'Pay for your order' : 'Checkout'}</h2>
-          <button type="button" aria-label="Close" onClick={close} disabled={busy} className="-mr-3 flex h-11 w-11 items-center justify-center rounded text-neutral-600 hover:bg-neutral-100 disabled:opacity-40">
-            <FaTimes aria-hidden="true" />
-          </button>
-        </header>
-        <dl className="mb-6 mt-3 divide-y divide-neutral-200 border-y border-neutral-200 text-[15px]">
-          <div className="py-3">
-            <dt className="text-sm text-neutral-600">Ship to</dt>
-            <dd className="mt-0.5 break-words">{addressLines(order.address).join(', ')}</dd>
+    <div className="store checkout-layer" onKeyDown={onKeyDown}>
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="checkout-title" className="checkout-panel">
+        <div className="checkout-top"><img src="/VibeMart-NavLogo.png" alt="VibeMart" width="150" height="50" /></div>
+        <div className="cart-split">
+          <div className="cart-main checkout-main">
+            <button type="button" onClick={close} disabled={busy} className="text-button font-semibold disabled:opacity-40">
+              {order.orderId ? 'Go back' : orderId ? 'Go to your order' : 'Back to your cart'}
+            </button>
+            <h1 id="checkout-title">{order.orderId ? 'Pay for your order' : 'Checkout'}</h1>
+            <Elements stripe={stripePromise} options={{ fonts: FONTS }}>
+              <PaymentForm order={order} orderId={orderId} setOrderId={setOrderId} userEmail={userEmail} busy={busy} setBusy={setBusy} onPaid={onPaid} />
+            </Elements>
+            {orderId && !order.orderId && !busy && <p>Your order is saved. You can also pay for it later from your orders.</p>}
           </div>
-          <div className="flex justify-between py-3 text-lg font-medium">
-            <dt>Total</dt>
-            <dd>{formatPrice(order.total)}</dd>
-          </div>
-        </dl>
-        <Elements stripe={stripePromise}>
-          <PaymentForm order={order} orderId={orderId} setOrderId={setOrderId} userEmail={userEmail} busy={busy} setBusy={setBusy} onPaid={onPaid} />
-        </Elements>
+          <CartBox items={order.items} closed={busy}>
+            <div className="cart-label is-large">
+              <h2>Ship to</h2>
+              <address><span className="display">{street}</span>{place.map((line) => <span key={line}>{line}</span>)}</address>
+            </div>
+            <CartTotals totals={totals} taxRate={taxRate} total={order.total} />
+            {totals && <ShippingTape totals={totals} />}
+          </CartBox>
+        </div>
       </div>
     </div>
   );

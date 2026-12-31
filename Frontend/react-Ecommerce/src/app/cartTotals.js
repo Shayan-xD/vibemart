@@ -1,5 +1,5 @@
 // The one place that works out what an order costs. The cart, the checkout and the charge all use it.
-const FREE_SHIPPING_FROM = 16.67;
+export const FREE_SHIPPING_FROM = 16.67;
 const SHIPPING = 1.67;
 
 export function cartTotals(items, taxRate) {

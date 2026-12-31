@@ -8,21 +8,20 @@ import { markJustPaid } from '../../app/justPaid';
 import { orderNumber, paidMessage } from '../../app/orders';
 import { fetchCartByUserEmail, restoreCartItem } from '../../features/cartSlice';
 import { fetchProducts } from '../../features/productSlice';
-import { TextButton } from '../forms/Fields';
+import CartBox from './CartBox';
 import CartItem from './CartItem';
+import CartTotals, { ShippingTape } from './CartTotals';
 import Checkout from './Checkout';
 import '../../style/store.css';
 
 const UNDO_MS = 8000;
-const primary = 'flex h-12 items-center justify-center rounded bg-brand px-6 font-medium text-white transition-colors duration-150 hover:bg-brand-dark';
-const secondary = 'flex h-12 items-center justify-center rounded border border-neutral-400 px-6 font-medium hover:bg-neutral-100';
 
 function Message({ title, text, children }) {
   return (
-    <div className="store-fade py-14 text-center sm:py-20">
-      <h2 className="text-xl font-medium">{title}</h2>
-      <p className="mx-auto mt-2 max-w-md text-neutral-700">{text}</p>
-      <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">{children}</div>
+    <div className="store-fade cart-message">
+      <h1>{title}</h1>
+      <p>{text}</p>
+      <div>{children}</div>
     </div>
   );
 }
@@ -46,11 +45,11 @@ function UndoBar({ item, onUndo, onExpire }) {
   };
 
   return (
-    <p role="status" className="store-fade flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded bg-neutral-100 px-4 py-3 text-[15px]">
+    <p role="status" className="store-fade cart-undo">
       <span className="min-w-0 break-words">
         {state === 'failed' ? `${item.name} could not be put back. Try again.` : `${item.name} was removed.`}
       </span>
-      <TextButton onClick={undo} disabled={state === 'working'} className="py-1 text-[15px]">{state === 'working' ? 'Putting it back...' : 'Undo'}</TextButton>
+      <button type="button" onClick={undo} disabled={state === 'working'} className="text-button font-semibold">{state === 'working' ? 'Putting it back...' : 'Undo'}</button>
     </p>
   );
 }
@@ -119,101 +118,92 @@ export default function CartPage({ openAccount, showToast }) {
   };
   const [forgetRemoved] = useState(() => () => setRemoved(null));
 
+  const undoBar = removed && <UndoBar key={removed.productId} item={removed} onUndo={undo} onExpire={forgetRemoved} />;
+  const filled = Boolean(userEmail) && items.length > 0;
+
   let content;
   if (!userEmail) {
     content = (
-      <Message title="Log in to see your cart" text="Your cart is saved to your account, so it is there on every device.">
-        <button type="button" onClick={() => openAccount('login')} className={primary}>Log in</button>
-        <Link to="/products" className={secondary}>Browse products</Link>
+      <Message title="Your cart" text="Log in to see it. Your cart is saved to your account, so it is there on every device.">
+        <button type="button" onClick={() => openAccount('login')} className="tape-button">Log in</button>
+        <Link to="/products" className="text-button font-semibold">Browse products</Link>
       </Message>
     );
   } else if (!cart && (status === 'idle' || status === 'loading')) {
     content = (
-      <div aria-label="Loading your cart" role="status" className="mt-6 space-y-5 lg:w-2/3">
-        {[0, 1].map((row) => <div key={row} className="store-skeleton h-32 rounded" />)}
+      <div aria-label="Loading your cart" role="status">
+        <h1>Your cart</h1>
+        {[0, 1].map((row) => <div key={row} className="store-skeleton mt-8 h-36" />)}
       </div>
     );
   } else if (!cart && status === 'failed') {
     content = (
       <Message title="Your cart did not load" text="Check your connection and try again.">
-        <button type="button" onClick={() => dispatch(fetchCartByUserEmail(userEmail))} className={primary}>Try again</button>
+        <button type="button" onClick={() => dispatch(fetchCartByUserEmail(userEmail))} className="tape-button">Try again</button>
       </Message>
     );
-  } else if (items.length === 0) {
+  } else if (!filled) {
     content = (
       <>
-        {removed && <div className="mt-6"><UndoBar key={removed.productId} item={removed} onUndo={undo} onExpire={forgetRemoved} /></div>}
+        {undoBar}
         <Message title="Your cart is empty" text="Products you add will wait for you here.">
-          <Link to="/products" className={primary}>Browse products</Link>
-          <Link to="/orders" className={secondary}>See your orders</Link>
+          <Link to="/products" className="tape-button">Browse products</Link>
+          <Link to="/orders" className="text-button font-semibold">See your orders</Link>
         </Message>
       </>
     );
   } else {
     content = (
-      <div className="mt-2 gap-12 lg:grid lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div>
-          {removed && <div className="mt-4"><UndoBar key={removed.productId} item={removed} onUndo={undo} onExpire={forgetRemoved} /></div>}
-          <ul>
-            {items.map((item) => (
-              <CartItem
-                key={item.productId}
-                item={item}
-                stock={products.find((product) => Number(product.id) === item.productId)?.stockQuantity ?? 0}
-                userEmail={userEmail}
-                onRemoved={setRemoved}
-              />
-            ))}
-          </ul>
-        </div>
-
-        <aside aria-label="Order summary" className="mt-8 h-fit lg:sticky lg:top-[calc(var(--navbar-height,120px)+16px)] lg:mt-5">
-          <div className="rounded border border-neutral-300 p-5">
-            <section>
-              <div className="flex items-baseline justify-between gap-4">
-                <h2 className="font-medium">Shipping address</h2>
-                {hasAddress && <TextButton onClick={() => openAccount('address')} aria-label="Edit shipping address">Edit</TextButton>}
-              </div>
-              {hasAddress ? (
-                <address className="mt-2 break-words text-[15px] not-italic leading-6 text-neutral-700">
-                  {addressLines(address).map((line, index) => <span key={index} className="block">{line}</span>)}
-                </address>
-              ) : (
-                <p className="mt-1 text-[15px] text-neutral-700">
-                  No address yet. <TextButton onClick={() => openAccount('address')} className="text-[15px]">Add one</TextButton>
-                </p>
-              )}
-            </section>
-
-            <dl className="mt-5 space-y-2 border-t border-neutral-200 pt-5 text-[15px]">
-              <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatPrice(totals.subtotal)}</dd></div>
-              <div className="flex justify-between"><dt>Tax ({Number((taxRate * 100).toFixed(1))}%)</dt><dd>{formatPrice(totals.tax)}</dd></div>
-              <div className="flex justify-between"><dt>Shipping</dt><dd>{totals.shipping ? formatPrice(totals.shipping) : 'Free'}</dd></div>
-              <div className="flex justify-between border-t border-neutral-200 pt-3 text-xl font-medium"><dt>Total</dt><dd>{formatPrice(totals.total)}</dd></div>
-            </dl>
-            <button type="button" onClick={checkOut} className={`${primary} mt-5 hidden w-full lg:flex`}>Checkout</button>
-          </div>
-        </aside>
-      </div>
+      <>
+        <h1>Your cart</h1>
+        <p className="mt-2 text-[19px]">{count} {count === 1 ? 'item' : 'items'}</p>
+        {undoBar}
+        <ul className="cart-list">
+          {items.map((item) => (
+            <CartItem
+              key={item.productId}
+              item={item}
+              stock={products.find((product) => Number(product.id) === item.productId)?.stockQuantity ?? 0}
+              userEmail={userEmail}
+              onRemoved={setRemoved}
+            />
+          ))}
+        </ul>
+      </>
     );
   }
 
   return (
-    <main className="store store-page">
-      <div className="mx-auto min-h-[60vh] max-w-[1200px] px-4 pb-10 sm:px-8 lg:pb-20">
-        <h1 className="text-2xl font-medium">Your cart{count > 0 && <span className="font-normal text-neutral-600"> ({count} {count === 1 ? 'item' : 'items'})</span>}</h1>
-        {content}
+    <main className="store cart-page">
+      <div className="cart-split">
+        <div className="cart-main">{content}</div>
+        <CartBox items={filled ? items : []}>
+          {filled && (
+            <section aria-label="Order summary">
+              <div className="cart-label">
+                <div className="min-w-0">
+                  <h2>Ship to</h2>
+                  {hasAddress ? <address>{addressLines(address).join(', ')}</address> : <p>No address yet.</p>}
+                </div>
+                <button type="button" onClick={() => openAccount('address')} aria-label={hasAddress ? 'Edit shipping address' : 'Add shipping address'}>{hasAddress ? 'Edit' : 'Add one'}</button>
+              </div>
+              <CartTotals totals={totals} taxRate={taxRate} total={totals.total} />
+              <button type="button" onClick={checkOut} className="tape-button cart-checkout">Checkout</button>
+              <ShippingTape totals={totals} />
+            </section>
+          )}
+        </CartBox>
       </div>
 
       {/* Phones and tablets: the total and the button stay in reach */}
-      {userEmail && items.length > 0 && (
-        <div className="sticky bottom-0 z-10 flex items-center justify-between gap-4 border-t border-neutral-300 bg-white px-4 py-3 sm:px-8 lg:hidden">
-          <p><span className="block text-[13px] text-neutral-600">Total</span><span className="text-xl font-medium">{formatPrice(totals.total)}</span></p>
-          <button type="button" onClick={checkOut} className={`${primary} w-full max-w-[220px]`}>Checkout</button>
+      {filled && (
+        <div className="cart-bar">
+          <p><span className="sr-only">Total </span><span className="display">{formatPrice(totals.total)}</span></p>
+          <button type="button" onClick={checkOut} className="tape-button">Checkout</button>
         </div>
       )}
 
-      {order && <Checkout order={order} userEmail={userEmail} onClose={closeCheckout} onPaid={paid} />}
+      {order && <Checkout order={order} totals={cartTotals(order.items, taxRate)} taxRate={taxRate} userEmail={userEmail} onClose={closeCheckout} onPaid={paid} />}
     </main>
   );
 }
