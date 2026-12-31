@@ -2,9 +2,22 @@ import { useEffect, useRef } from 'react';
 import { FaTimes } from 'react-icons/fa';
 import Dialog from '../StoreComponents/Dialog';
 import '../../style/store.css';
+import '../../style/account.css';
 
-// The one modal for every account form: centred on desktop, full screen on mobile
-export default function FormModal({ title, intro, onClose, children }) {
+// The shipping label on the box. It repeats what is typed in the form, so screen readers skip it.
+function BoxLabel({ heading, name, lines = [] }) {
+  return (
+    <div className="account-label" aria-hidden="true">
+      <p>{heading}</p>
+      <p className={`display ${name.includes('@') ? 'is-email' : ''}`}>{name}</p>
+      {lines.filter(Boolean).map((line, index) => <p key={index}>{line}</p>)}
+    </div>
+  );
+}
+
+// The one window for every account form: a taped box with a label next to the form.
+// On phones it fills the screen and only the lid of the box stays.
+export default function FormModal({ title, intro, label, other, onClose, children }) {
   const body = useRef(null);
 
   // Runs after the dialog has opened, and again when one form replaces another
@@ -14,16 +27,16 @@ export default function FormModal({ title, intro, onClose, children }) {
 
   return (
     <Dialog open onClose={onClose} label={title} className="form-modal">
-      <div className="flex max-h-full flex-col sm:max-h-[90dvh]">
-        <header className="flex items-center justify-between gap-4 px-5 pt-4 sm:px-8 sm:pt-7">
-          <h2 className="text-2xl font-medium">{title}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="-mr-3 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900">
-            <FaTimes aria-hidden="true" />
-          </button>
+      <div className="account-window">
+        <header className="account-box">
+          <h2>{title}</h2>
+          <BoxLabel {...label} />
         </header>
-        <div ref={body} className="overflow-y-auto px-5 pb-8 pt-2 sm:px-8">
-          {intro && <p className="mb-5 text-[15px] text-neutral-700">{intro}</p>}
+        <button type="button" aria-label="Close" onClick={onClose} className="account-close"><FaTimes aria-hidden="true" /></button>
+        <div ref={body} className="account-form">
+          {intro && <p className="mb-6">{intro}</p>}
           {children}
+          {other && <p className="account-other">{other}</p>}
         </div>
       </div>
     </Dialog>

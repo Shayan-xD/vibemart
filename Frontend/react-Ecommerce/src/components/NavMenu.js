@@ -42,7 +42,7 @@ export default function NavMenu({ name, open, setOpen, buttonLabel, button, butt
         <section
           id={`menu-${name}`}
           aria-label={panelLabel}
-          className={`nav-panel absolute inset-x-0 top-full border-y-4 border-brand bg-white shadow-lg lg:left-auto lg:right-0 lg:top-[calc(100%+14px)] lg:border-b-0 ${panelClass}`}
+          className={`nav-panel absolute inset-x-0 top-full border-y-4 border-tape bg-white shadow-[0_14px_30px_rgb(28_0_54/0.25)] lg:left-auto lg:right-0 lg:top-[calc(100%+14px)] lg:border-b-0 ${panelClass}`}
         >
           {children}
         </section>

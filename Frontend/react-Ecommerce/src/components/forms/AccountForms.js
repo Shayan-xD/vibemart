@@ -21,8 +21,13 @@ export function LoginForm({ notice, onClose, onOpen, showToast }) {
   });
 
   return (
-    <FormModal title="Log in" onClose={onClose}>
-      <form noValidate onSubmit={handleSubmit} className="space-y-5 pt-3">
+    <FormModal
+      title="Log in"
+      label={{ heading: 'Welcome back', name: 'Your cart and orders', lines: ['are where you left them.'] }}
+      other={<>New to VibeMart? <TextButton onClick={() => onOpen('signup')}>Create an account</TextButton></>}
+      onClose={onClose}
+    >
+      <form noValidate onSubmit={handleSubmit} className="space-y-5">
         {notice && <FormMessage tone="success">{notice}</FormMessage>}
         <Field label="Email" type="email" autoComplete="email" {...field('email')} />
         <div>
@@ -32,16 +37,13 @@ export function LoginForm({ notice, onClose, onOpen, showToast }) {
         <FormMessage>{formError}</FormMessage>
         <SubmitButton busy={busy} busyText="Logging in...">Log in</SubmitButton>
       </form>
-      <p className="mt-6 border-t border-neutral-200 pt-5 text-center text-sm">
-        New to VibeMart? <TextButton onClick={() => onOpen('signup')}>Create an account</TextButton>
-      </p>
     </FormModal>
   );
 }
 
 export function SignUpForm({ onClose, onOpen, showToast }) {
   const dispatch = useDispatch();
-  const { field, handleSubmit, busy, formError } = useForm({
+  const { field, values, handleSubmit, busy, formError } = useForm({
     initial: { name: '', email: '', password: '' },
     rules: { name: personName, email: emailRule, password: newPassword },
     onSubmit: async (values) => {
@@ -59,17 +61,19 @@ export function SignUpForm({ onClose, onOpen, showToast }) {
   });
 
   return (
-    <FormModal title="Create an account" onClose={onClose}>
-      <form noValidate onSubmit={handleSubmit} className="space-y-5 pt-3">
+    <FormModal
+      title="Create an account"
+      label={{ heading: 'Deliver to', name: values.name || 'Your name', lines: [values.email || 'Your email'] }}
+      other={<>Already have an account? <TextButton onClick={() => onOpen('login')}>Log in</TextButton></>}
+      onClose={onClose}
+    >
+      <form noValidate onSubmit={handleSubmit} className="space-y-5">
         <Field label="Name" autoComplete="name" {...field('name')} />
         <Field label="Email" type="email" autoComplete="email" {...field('email')} />
         <PasswordField label="Password" autoComplete="new-password" hint="At least 8 characters." {...field('password')} />
         <FormMessage>{formError}</FormMessage>
         <SubmitButton busy={busy} busyText="Creating your account...">Create account</SubmitButton>
       </form>
-      <p className="mt-6 border-t border-neutral-200 pt-5 text-center text-sm">
-        Already have an account? <TextButton onClick={() => onOpen('login')}>Log in</TextButton>
-      </p>
     </FormModal>
   );
 }
@@ -78,7 +82,7 @@ const resetRequest = (path, body) => axios.post(`http://localhost:8080/api/passw
 
 export function ForgotPasswordForm({ email = '', onClose, onOpen }) {
   const [sentTo, setSentTo] = useState('');
-  const { field, handleSubmit, busy, formError } = useForm({
+  const { field, values, handleSubmit, busy, formError } = useForm({
     initial: { email },
     rules: { email: emailRule },
     onSubmit: async (values) => {
@@ -92,9 +96,15 @@ export function ForgotPasswordForm({ email = '', onClose, onOpen }) {
   });
 
   return (
-    <FormModal title="Forgot your password?" intro={sentTo ? undefined : 'Enter the email you use for VibeMart. We will send you a link to choose a new password.'} onClose={onClose}>
+    <FormModal
+      title="Forgot your password?"
+      intro={sentTo ? undefined : 'Enter the email you use for VibeMart. We will send you a link to choose a new password.'}
+      label={{ heading: sentTo ? 'Link sent to' : 'Send the link to', name: sentTo || values.email || 'Your email' }}
+      other={<><TextButton onClick={() => onOpen('login')}>Back to log in</TextButton></>}
+      onClose={onClose}
+    >
       {sentTo ? (
-        <div className="store-fade space-y-5 pt-3">
+        <div className="store-fade space-y-5">
           <FormMessage tone="success">
             If <strong className="break-words font-medium">{sentTo}</strong> has an account, a link is on its way. It works once and expires in 15 minutes.
           </FormMessage>
@@ -107,9 +117,6 @@ export function ForgotPasswordForm({ email = '', onClose, onOpen }) {
           <SubmitButton busy={busy} busyText="Sending...">Send link</SubmitButton>
         </form>
       )}
-      <p className="mt-6 border-t border-neutral-200 pt-5 text-center text-sm">
-        <TextButton onClick={() => onOpen('login')}>Back to log in</TextButton>
-      </p>
     </FormModal>
   );
 }
@@ -129,15 +136,17 @@ export function ResetPasswordForm({ token, onClose, onOpen }) {
   });
 
   return (
-    <FormModal title="Choose a new password" onClose={onClose}>
-      <form noValidate onSubmit={handleSubmit} className="space-y-5 pt-3">
+    <FormModal
+      title="Choose a new password"
+      label={{ heading: 'After this', name: 'Log in with the new password', lines: ['The old one stops working.'] }}
+      other={<>Link not working? <TextButton onClick={() => onOpen('forgot')}>Send a new one</TextButton></>}
+      onClose={onClose}
+    >
+      <form noValidate onSubmit={handleSubmit} className="space-y-5">
         <PasswordField label="New password" autoComplete="new-password" hint="At least 8 characters." {...field('password')} />
         <FormMessage>{formError}</FormMessage>
         <SubmitButton busy={busy} busyText="Saving...">Save new password</SubmitButton>
       </form>
-      <p className="mt-6 border-t border-neutral-200 pt-5 text-center text-sm">
-        Link not working? <TextButton onClick={() => onOpen('forgot')}>Send a new one</TextButton>
-      </p>
     </FormModal>
   );
 }
@@ -145,10 +154,17 @@ export function ResetPasswordForm({ token, onClose, onOpen }) {
 const useCurrentUser = () =>
   useSelector((state) => state.users.users.find((user) => user.email === state.users.logInEmail));
 
+const addressLines = ({ addressLine1, addressLine2, city, state, postalCode, country }) => [
+  [addressLine1, addressLine2].filter(Boolean).join(', '),
+  [city, state, postalCode].filter(Boolean).join(', '),
+  country,
+];
+
 export function NameForm({ onClose, showToast }) {
   const dispatch = useDispatch();
   const name = useSelector((state) => state.users.logInName);
-  const { field, handleSubmit, busy, formError } = useForm({
+  const address = useCurrentUser()?.shippingAddress;
+  const { field, values, handleSubmit, busy, formError } = useForm({
     initial: { name },
     rules: { name: personName },
     onSubmit: async (values) => {
@@ -159,8 +175,12 @@ export function NameForm({ onClose, showToast }) {
   });
 
   return (
-    <FormModal title="Edit name" onClose={onClose}>
-      <form noValidate onSubmit={handleSubmit} className="space-y-5 pt-3">
+    <FormModal
+      title="Edit name"
+      label={{ heading: 'Deliver to', name: values.name || 'Your name', lines: address ? addressLines(address) : [] }}
+      onClose={onClose}
+    >
+      <form noValidate onSubmit={handleSubmit} className="space-y-5">
         <Field label="Name" autoComplete="name" {...field('name')} />
         <FormMessage>{formError}</FormMessage>
         <SubmitButton busy={busy} busyText="Saving...">Save name</SubmitButton>
@@ -175,7 +195,8 @@ const ADDRESS_FIELDS = ['addressLine1', 'addressLine2', 'city', 'state', 'postal
 export function AddressForm({ onClose, showToast, onSaved }) {
   const dispatch = useDispatch();
   const saved = useCurrentUser()?.shippingAddress;
-  const { field, handleSubmit, busy, formError } = useForm({
+  const name = useSelector((state) => state.users.logInName);
+  const { field, values, handleSubmit, busy, formError } = useForm({
     initial: {
       ...Object.fromEntries(ADDRESS_FIELDS.map((name) => [name, saved?.[name] || ''])),
       country: saved?.country || 'Pakistan',
@@ -198,8 +219,12 @@ export function AddressForm({ onClose, showToast, onSaved }) {
   });
 
   return (
-    <FormModal title="Shipping address" onClose={onClose}>
-      <form noValidate onSubmit={handleSubmit} className="space-y-5 pt-3">
+    <FormModal
+      title="Shipping address"
+      label={{ heading: 'Deliver to', name, lines: values.addressLine1 || values.city ? addressLines(values) : ['Your address'] }}
+      onClose={onClose}
+    >
+      <form noValidate onSubmit={handleSubmit} className="space-y-5">
         <Field label="Street address" autoComplete="address-line1" {...field('addressLine1')} />
         <Field label="Apartment, suite or floor" optional autoComplete="address-line2" {...field('addressLine2')} />
         <div className="grid gap-5 sm:grid-cols-2">
